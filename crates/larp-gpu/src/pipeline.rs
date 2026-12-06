@@ -647,7 +647,28 @@ fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
 }
 
 pub(crate) fn is_skipped(this: This) -> bool {
-    !this.is_null() && skipped_shader(&pipeline(this).shaders).is_some()
+    if this.is_null() {
+        return false;
+    }
+    // The skip list is read once at startup, so a pipeline's answer never
+    // changes. Remember it on the recording thread; the first shader's
+    // address is part of the key so a recycled title object cannot inherit
+    // another pipeline's answer.
+    thread_local! {
+        static CACHED: std::cell::Cell<(usize, usize, bool)> =
+            const { std::cell::Cell::new((0, 0, false)) };
+    }
+    let p = pipeline(this);
+    let key = p.shaders.first().map_or(0, |s| std::sync::Arc::as_ptr(s) as usize);
+    CACHED.with(|c| {
+        let (had_this, had_key, skipped) = c.get();
+        if had_this == this as usize && had_key == key {
+            return skipped;
+        }
+        let skipped = skipped_shader(&p.shaders).is_some();
+        c.set((this as usize, key, skipped));
+        skipped
+    })
 }
 
 /// Counts a draw or dispatch of `this` intentionally skipped or dropped
