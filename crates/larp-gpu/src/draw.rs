@@ -6270,13 +6270,22 @@ impl State {
 
     /// Draw the legacy frontend projection on its authored canvas (Darner / DexNom).
     fn set_hud_scissors(&self, list: &HostList, viewport: D3D12_VIEWPORT) {
-        let rects: Vec<RECT> = self.scissors.iter().map(|r| RECT {
-            left: (viewport.TopLeftX + r.left as f32 * viewport.Width / 3840.0).floor() as i32,
-            right: (viewport.TopLeftX + r.right as f32 * viewport.Width / 3840.0).ceil() as i32,
-            top: (viewport.TopLeftY + r.top as f32 * viewport.Height / 2160.0).floor() as i32,
-            bottom: (viewport.TopLeftY + r.bottom as f32 * viewport.Height / 2160.0).ceil() as i32,
-        }).collect();
-        scissors(list, &rects);
+        // A HUD draw used to allocate a fresh Vec of rectangles each time.
+        // Keep one scratch buffer per recording thread instead.
+        thread_local! {
+            static RECTS: std::cell::RefCell<Vec<RECT>> = const { std::cell::RefCell::new(Vec::new()) };
+        }
+        RECTS.with(|scratch| {
+            let mut rects = scratch.borrow_mut();
+            rects.clear();
+            rects.extend(self.scissors.iter().map(|r| RECT {
+                left: (viewport.TopLeftX + r.left as f32 * viewport.Width / 3840.0).floor() as i32,
+                right: (viewport.TopLeftX + r.right as f32 * viewport.Width / 3840.0).ceil() as i32,
+                top: (viewport.TopLeftY + r.top as f32 * viewport.Height / 2160.0).floor() as i32,
+                bottom: (viewport.TopLeftY + r.bottom as f32 * viewport.Height / 2160.0).ceil() as i32,
+            }));
+            scissors(list, &rects);
+        });
     }
 
     fn hud_viewport(&mut self) -> Option<D3D12_VIEWPORT> {
