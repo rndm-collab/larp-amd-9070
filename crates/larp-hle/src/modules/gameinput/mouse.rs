@@ -7,8 +7,8 @@
 //! - Natural PC action-game keybinds + customizable `controls.ini` beside `larp`
 //! - Auto cursor capture on window click (when in `mnk` mode or no controller used),
 //!   auto release on focus loss, `F10` menu open, or `Alt+Tab`
-//! - In gamepad-only mode, hide the OS cursor while the game window is
-//!   foreground and restore it on focus loss
+//! - In gamepad-only mode, hide the OS cursor only over the client area while
+//!   the game window is foreground; keep title-bar and resize cursors visible
 //! - While captured, the OS cursor is centre-locked (`ClipCursor` 1×1) so relative
 //!   Raw Input look does not stall at the window edges (#1063)
 //! - On the world map the mouse is let go and drives the map (`crate::mapmouse`:
@@ -63,8 +63,6 @@ static RAW_DY: AtomicI32 = AtomicI32::new(0);
 static WHEEL_ACCUM: AtomicI32 = AtomicI32::new(0);
 static MOUSE_BUTTONS: AtomicU32 = AtomicU32::new(0);
 static CAPTURED: AtomicBool = AtomicBool::new(false);
-#[cfg(windows)]
-static PAD_CURSOR_HIDE_CALLS: AtomicU32 = AtomicU32::new(0);
 static REGISTERED: AtomicBool = AtomicBool::new(false);
 static STORE_INIT: AtomicBool = AtomicBool::new(false);
 static MNK_LIVE_ENABLED: AtomicBool = AtomicBool::new(true);
@@ -1494,39 +1492,9 @@ pub fn set_capture(hwnd: windows_sys::Win32::Foundation::HWND, capture: bool) {
 }
 
 #[cfg(windows)]
-fn set_pad_cursor_hidden(hidden: bool) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::ShowCursor;
-    // ShowCursor's counter is per-thread; balance our exact decrements so
-    // focus loss restores the prior count instead of forcing it to zero.
-    if hidden {
-        if PAD_CURSOR_HIDE_CALLS.load(Ordering::Acquire) != 0 {
-            return;
-        }
-        let mut calls = 0u32;
-        loop {
-            calls += 1;
-            if unsafe { ShowCursor(0) } < 0 {
-                break;
-            }
-        }
-        PAD_CURSOR_HIDE_CALLS.store(calls, Ordering::Release);
-    } else {
-        let calls = PAD_CURSOR_HIDE_CALLS.swap(0, Ordering::AcqRel);
-        for _ in 0..calls {
-            unsafe { ShowCursor(1) };
-        }
-    }
-}
-
-#[cfg(windows)]
-fn pad_cursor_hidden_for_message(message: u32, wparam: usize, foreground: bool) -> Option<bool> {
+fn should_hide_pad_cursor(message: u32, lparam: isize, foreground: bool) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging as wm;
-    match message {
-        wm::WM_KILLFOCUS | wm::WM_NCDESTROY => Some(false),
-        wm::WM_ACTIVATE if (wparam & 0xFFFF) == 0 => Some(false),
-        _ if foreground => Some(true),
-        _ => None,
-    }
+    message == wm::WM_SETCURSOR && foreground && (lparam as u16) == wm::HTCLIENT as u16
 }
 
 #[cfg(windows)]
@@ -1546,14 +1514,12 @@ pub fn handle_window_message(
             set_capture(hwnd, false);
         }
         let foreground = unsafe { wm::GetForegroundWindow() == hwnd };
-        if let Some(hidden) = pad_cursor_hidden_for_message(message, wparam, foreground) {
-            set_pad_cursor_hidden(hidden);
+        if should_hide_pad_cursor(message, lparam, foreground) {
+            unsafe { wm::SetCursor(std::ptr::null_mut()) };
+            return true;
         }
         return false;
     }
-    // If Mouse & Keyboard is enabled again, balance any hide calls made while
-    // the game was in gamepad-only mode before the normal capture path runs.
-    set_pad_cursor_hidden(false);
     if !REGISTERED.load(Ordering::Relaxed) {
         register_raw_mouse(hwnd);
     }
@@ -2132,14 +2098,13 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
-    fn gamepad_cursor_visibility_tracks_foreground_and_focus_loss() {
+    fn gamepad_cursor_hides_only_over_foreground_client_area() {
         use windows_sys::Win32::UI::WindowsAndMessaging as wm;
-        assert_eq!(pad_cursor_hidden_for_message(wm::WM_ACTIVATE, 1, true), Some(true));
-        assert_eq!(pad_cursor_hidden_for_message(wm::WM_ACTIVATE, 0, true), Some(false));
-        assert_eq!(pad_cursor_hidden_for_message(wm::WM_KILLFOCUS, 0, true), Some(false));
-        assert_eq!(pad_cursor_hidden_for_message(wm::WM_NCDESTROY, 0, true), Some(false));
-        assert_eq!(pad_cursor_hidden_for_message(wm::WM_MOUSEMOVE, 0, true), Some(true));
-        assert_eq!(pad_cursor_hidden_for_message(wm::WM_MOUSEMOVE, 0, false), None);
+        assert!(should_hide_pad_cursor(wm::WM_SETCURSOR, wm::HTCLIENT as isize, true));
+        assert!(!should_hide_pad_cursor(wm::WM_SETCURSOR, wm::HTCAPTION as isize, true));
+        assert!(!should_hide_pad_cursor(wm::WM_SETCURSOR, wm::HTLEFT as isize, true));
+        assert!(!should_hide_pad_cursor(wm::WM_SETCURSOR, wm::HTCLIENT as isize, false));
+        assert!(!should_hide_pad_cursor(wm::WM_MOUSEMOVE, wm::HTCLIENT as isize, true));
     }
 
     fn ks(vk: u8) -> KeyState {
