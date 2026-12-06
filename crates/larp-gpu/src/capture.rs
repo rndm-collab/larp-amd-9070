@@ -217,11 +217,25 @@ fn world_on() -> bool {
 /// The first frame that ran 500 draws or more (`LARP_CAPTURE_WORLD`).
 static WORLD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
 
+/// Whether any frame has run 500 draws or more. Unlike [`WORLD`], this is
+/// kept regardless of `LARP_CAPTURE_WORLD` so startup helpers can tell that
+/// the title has begun drawing a world-sized frame.
+static BUSY_WORLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the title has begun drawing a world-sized frame (500 draws in one
+/// frame). Used by the startup auto-confirm helper; no allocation or lock.
+pub fn world_reached() -> bool {
+    BUSY_WORLD.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// At the present of `frame`: the draws run on the host so far.
 pub(crate) fn frame_drew(frame: u64, drawn: u64) {
     use std::sync::atomic::Ordering::Relaxed;
     static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let before = LAST.swap(drawn, Relaxed);
+    if drawn.saturating_sub(before) >= 500 {
+        BUSY_WORLD.store(true, Relaxed);
+    }
     if world_on()
         && drawn.saturating_sub(before) >= 500
         && WORLD.compare_exchange(u64::MAX, frame, Relaxed, Relaxed).is_ok()

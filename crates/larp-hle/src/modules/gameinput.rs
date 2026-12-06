@@ -15,7 +15,7 @@ use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::ops::Deref;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
@@ -101,6 +101,16 @@ const LEFT_SHOULDER: u32 = 0x400;
 const RIGHT_SHOULDER: u32 = 0x800;
 const LEFT_STICK: u32 = 0x1000;
 const RIGHT_STICK: u32 = 0x2000;
+
+/// Whether the startup auto-confirm helper is holding A on pad slot 0.
+/// The state is merged into the game's own GameInput readings by `State::poll`;
+/// no host keystroke, mouse click or window focus is involved.
+static AUTO_CONFIRM_A: AtomicBool = AtomicBool::new(false);
+
+/// Held (or released) by `auto_confirm` while the title is at a startup screen.
+pub(crate) fn auto_confirm_a(held: bool) {
+    AUTO_CONFIRM_A.store(held, Ordering::Relaxed);
+}
 
 /// Devices: host pad slots, the keyboard's stand-in pad, the keyboard.
 const PADS: usize = 4;
@@ -821,6 +831,12 @@ impl State {
             pads = pads.map(|p| p.map(|_| PadState::default()));
             keys.clear();
         }
+        if !blocked && AUTO_CONFIRM_A.load(Ordering::Relaxed) {
+            // Slot 0 only, for the short hold. This is merged into the
+            // title's GameInput readings: no SendInput, no mouse capture and
+            // no focus change, so it cannot disturb work in other windows.
+            pads[0] = Some(PadState { buttons: A, ..Default::default() });
+        }
         let any_pad = pads.iter().any(Option::is_some);
         let mapped = !blocked && maps_keys();
         if std::mem::replace(&mut self.mapped, mapped) != mapped {
@@ -906,7 +922,10 @@ fn host() -> Box<dyn Source> {
     }
 }
 
-static HUB: LazyLock<&'static Hub> = LazyLock::new(|| Hub::start(script::wrap(host())));
+static HUB: LazyLock<&'static Hub> = LazyLock::new(|| {
+    crate::auto_confirm::maybe_start();
+    Hub::start(script::wrap(host()))
+});
 
 type This = *const Object;
 type Out = *mut *const c_void;
