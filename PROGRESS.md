@@ -1,6 +1,6 @@
 # Progress — larp-release-v1.2.0
 
-Branch: `feature/controls-direct-binding` (from `port/v121-upstream-fixes`).
+Branch: `main` (copy of `feature/controls-direct-binding` from `port/v121-upstream-fixes`).
 Repos consulted: `larpcity-larp` (upstream), `ReVIctory` (working dynamic-prompt implementation).
 
 ## Done
