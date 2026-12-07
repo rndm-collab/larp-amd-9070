@@ -410,6 +410,7 @@
         "setting.world_height_shadow_quality.about": "世界高度圖陰影品質。",
         "setting.world_height_shadow_quality.label": "高度圖陰影品質",
     "status.antilag2_frame_generation": "σ╣ÇτöƒµêÉσƒ╖ΦíîµÖéΘù£ΘûëπÇé",
+    "status.antilag2_active": "已啟用。",
     "status.antilag2_next_tick": "σ░çσ£¿Θüèµê▓Σ╕ïΣ╕ÇσÇï tick µÅÉΣ║ñτ╡ªΘ⌐àσïòτ¿ïσ╝ÅπÇé",
         "status.ditto_answers": "DittoSR 已回應。",
         "status.ditto_version_answers": "{0} 已回應。",

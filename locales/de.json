@@ -411,6 +411,7 @@
         "setting.world_height_shadow_quality.about": "Qualität der Welt-Höhenkarten-Schatten.",
         "setting.world_height_shadow_quality.label": "Höhenkarten-Schatten",
     "status.antilag2_frame_generation": "Aus, solange die Frame-Erzeugung l├ñuft.",
+    "status.antilag2_active": "Aktiv.",
     "status.antilag2_next_tick": "Wird beim n├ñchsten Spiel-Tick an den Treiber ├╝bergeben.",
         "status.ditto_answers": "DittoSR antwortet.",
         "status.ditto_version_answers": "{0} antwortet.",

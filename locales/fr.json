@@ -411,6 +411,7 @@
         "setting.world_height_shadow_quality.about": "Qualité des ombres de carte de hauteur.",
         "setting.world_height_shadow_quality.label": "Ombres relief monde",
     "status.antilag2_frame_generation": "D├⌐sactiv├⌐ pendant la g├⌐n├⌐ration d'images.",
+    "status.antilag2_active": "Actif.",
     "status.antilag2_next_tick": "Transmis au pilote au prochain tick du jeu.",
         "status.ditto_answers": "DittoSR répond.",
         "status.ditto_version_answers": "{0} répond.",

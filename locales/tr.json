@@ -408,6 +408,7 @@
         "setting.world_height_shadow_quality.about": "Dünya yükseklik haritası gölge kalitesi.",
         "setting.world_height_shadow_quality.label": "Yükseklik gölgeleri",
     "status.antilag2_frame_generation": "Kare olu┼ƒturma ├ºal─▒┼ƒ─▒rken kapal─▒.",
+    "status.antilag2_active": "Etkin.",
     "status.antilag2_next_tick": "Sonraki oyun tick'inde s├╝r├╝c├╝ye iletilecek.",
         "status.ditto_answers": "DittoSR yanıt veriyor.",
         "status.ditto_version_answers": "{0} yanıt veriyor.",

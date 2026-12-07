@@ -128,7 +128,7 @@ pub fn set(on: bool) {
     WANTED.store(on, Relaxed);
 }
 
-/// For the settings menu: how Anti-Lag 2 stands now. Empty while it runs;
+/// For the settings menu: how Anti-Lag 2 stands now. Active while it runs;
 /// otherwise why it cannot, or where the last change went.
 pub fn status() -> String {
     if !wanted() {
@@ -142,7 +142,9 @@ pub fn status() -> String {
         return larp_core::i18n::text("status.antilag2_frame_generation").to_owned();
     }
     match API.get() {
-        Some(Ok(_)) if GIVEN.load(Relaxed) == MODE_ON => String::new(),
+        Some(Ok(_)) if GIVEN.load(Relaxed) == MODE_ON => {
+            larp_core::i18n::text("status.antilag2_active").to_owned()
+        }
         _ => larp_core::i18n::text("status.antilag2_next_tick").to_owned(),
     }
 }

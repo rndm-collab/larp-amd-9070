@@ -407,6 +407,7 @@
         "setting.world_height_shadow_quality.about": "Jakość cieni mapy wysokości świata.",
         "setting.world_height_shadow_quality.label": "Cienie mapy wys.",
     "status.antilag2_frame_generation": "Wy┼é─àczone podczas generowania klatek.",
+    "status.antilag2_active": "Aktywne.",
     "status.antilag2_next_tick": "Zostanie przekazane sterownikowi przy nast─Öpnym ticku gry.",
         "status.ditto_answers": "DittoSR odpowiada.",
         "status.ditto_version_answers": "{0} odpowiada.",
