@@ -31,6 +31,24 @@ echo Data:  %DATA_DIR%
 echo Cache: %CACHE_DIR%
 echo.
 
+set "COPYDATA=0"
+if "%SEPARATE%"=="0" goto :copy_done
+set "COPYDATA=Y"
+set /p "COPYDATA=Copy saves, storage and shader cache from the shared larp folders? [Y/n]: "
+if /i "%COPYDATA%"=="n" set "COPYDATA=0"
+if /i "%COPYDATA%"=="no" set "COPYDATA=0"
+if "%COPYDATA%"=="0" goto :copy_done
+if exist "%LOCALAPPDATA%\larp\data-experimental\" (
+  echo Copying saves, storage and settings from the shared larp data folder
+  xcopy /e /i /y /q "%LOCALAPPDATA%\larp\data-experimental\*" "%DATA_DIR%\" >nul
+)
+if exist "%LOCALAPPDATA%\larp\cache-experimental\" (
+  echo Copying the shader cache from the shared larp cache folder
+  xcopy /e /i /y /q "%LOCALAPPDATA%\larp\cache-experimental\*" "%CACHE_DIR%\" >nul
+)
+:copy_done
+echo.
+
 echo Choose how to get larp.exe:
 echo   1 = use the included prebuilt executable (no Rust, SDK or dxc needed)
 echo   2 = compile from source (Rust stable + VS 2022 C++ tools + Windows SDK)

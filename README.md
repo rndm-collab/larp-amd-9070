@@ -56,7 +56,9 @@ then ask for the folder containing
 (or accept that folder as its first argument), then asks whether to keep this build's
 saves, settings and shader cache separate from other larp builds. The default is **yes** —
 `%LOCALAPPDATA%\larp-120-amd\{data,cache}-experimental` — so another build's saves and
-compiled shaders are untouched. Answer `n` to use the shared `larp` folders instead.
+compiled shaders are untouched. Answer `n` to use the shared `larp` folders instead. With separate folders, setup
+offers to copy your saves, storage, settings and shader cache from the shared
+`larp` folders first, so progress is kept and the shaders do not recompile.
 It then verifies the game, builds the executable if needed, and creates:
 
 - `bin\larp.exe`, `bin\shader-replace\`, `bin\controls.ini`, and downloaded/verified

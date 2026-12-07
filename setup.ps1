@@ -1,8 +1,9 @@
 # setup.ps1 - prepare this build with a graphical picker for the game EXE.
-# Optional parameters make it scriptable: -GameExe, -Separate y/n, -Mode 1/2.
+# Optional parameters make it scriptable: -GameExe, -Separate y/n, -CopyData y/n, -Mode 1/2.
 param(
     [string]$GameExe = '',
     [string]$Separate = '',
+    [string]$CopyData = '',
     [ValidateSet(0, 1, 2)]
     [int]$Mode = 0
 )
@@ -57,6 +58,30 @@ try {
     Write-Host "Data:  $dataDir"
     Write-Host "Cache: $cacheDir"
     Write-Host ''
+
+    $doCopy = $false
+    if ($useSeparate) {
+        if ($CopyData -eq '') {
+            $answer = Read-Host 'Copy saves, storage and shader cache from the shared larp folders? [Y/n]'
+            $doCopy = $answer -notmatch '^(n|no)$'
+        } else {
+            $doCopy = $CopyData -notmatch '^(n|no|0|false)$'
+        }
+        if ($doCopy) {
+            $oldData = Join-Path $env:LOCALAPPDATA 'larp\data-experimental'
+            $oldCache = Join-Path $env:LOCALAPPDATA 'larp\cache-experimental'
+            New-Item -ItemType Directory -Force -Path $dataDir, $cacheDir | Out-Null
+            if (Test-Path -LiteralPath $oldData) {
+                Write-Host "Copying saves, storage and settings from $oldData"
+                Copy-Item (Join-Path $oldData '*') $dataDir -Recurse -Force
+            }
+            if (Test-Path -LiteralPath $oldCache) {
+                Write-Host "Copying the shader cache from $oldCache"
+                Copy-Item (Join-Path $oldCache '*') $cacheDir -Recurse -Force
+            }
+        }
+        Write-Host ''
+    }
 
     if ($Mode -eq 0) {
         Write-Host 'Choose how to get larp.exe:'
