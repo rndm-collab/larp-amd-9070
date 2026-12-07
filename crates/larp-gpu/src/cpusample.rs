@@ -14,8 +14,8 @@
 //! One window a run. At its end a summary goes to the log and the counts to the file, which
 //! `cargo xtask cpu-report` reads (the log's "LARP_CPU_SAMPLE: written to" line names it). Off,
 //! it costs one relaxed load a frame. It does not start beside `LARP_STACKS`, and the stall
-//! report's stack dump goes between its looks ([`alone`]): two threads that stop each other could
-//! both stay stopped.
+//! report's stack dump goes between its looks: two threads that stop each other could both stay
+//! stopped.
 //!
 //! # What is sampled
 //!
@@ -143,21 +143,9 @@ fn asked(get: &dyn Fn(&str) -> Option<String>) -> Option<Asked> {
     })
 }
 
-/// Who stops other threads now: 0 no one, 1 the sampler (one look), 2 [`alone`]'s caller. Two
-/// threads that stop each other could both stay stopped.
+/// Who stops other threads now: 0 no one, 1 the sampler (one look), 2 a stack dump's caller.
+/// Two threads that stop each other could both stay stopped.
 static STOPPING: AtomicU8 = AtomicU8::new(0);
-
-/// Runs `f`, which stops other threads (a stack dump), between the sampler's looks.
-pub(crate) fn alone(f: fn()) {
-    while STOPPING
-        .compare_exchange(0, 2, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
-        std::thread::sleep(Duration::from_millis(1));
-    }
-    f();
-    STOPPING.store(0, Ordering::SeqCst);
-}
 
 /// Called as each frame begins: the first call starts the sampler, if it is asked for.
 pub(crate) fn start() {
