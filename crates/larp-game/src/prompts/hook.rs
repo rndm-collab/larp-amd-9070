@@ -85,9 +85,13 @@ struct Title {
 
 static TITLE: OnceLock<Title> = OnceLock::new();
 
-/// What the icon movie is redrawn as, set once with the hook; key caps
-/// until then.
-static STYLE: OnceLock<Style> = OnceLock::new();
+/// What the icon movie is redrawn as. Mutable at runtime so the prompts can
+/// follow the device actually in use; stock Xbox art until the hook is placed.
+static STYLE: AtomicU8 = AtomicU8::new(Style::Xbox.as_u8());
+
+fn style() -> Style {
+    Style::from_u8(STYLE.load(Ordering::Acquire))
+}
 
 /// Whether a movie has been answered with a copy yet, so that the first
 /// answer is logged.
@@ -116,6 +120,7 @@ fn warn_once(warning: Warning) {
 /// A movie the store handed over and our redrawn copy of it.
 struct Drawn {
     original: Box<[u8]>,
+    style: Style,
     redrawn: &'static [u8],
 }
 
@@ -193,11 +198,32 @@ pub unsafe fn install(
         }
     };
     TITLE.set(title).map_err(|_| Refused::AlreadyPlaced)?;
-    STYLE.set(style).map_err(|_| Refused::AlreadyPlaced)?;
+    STYLE.store(style.as_u8(), Ordering::Release);
     let hook: BuildAddress = movie_address;
     // SAFETY: no title thread runs, per the caller.
     unsafe { image.write_pointer(slot, hook as usize) }?;
     Ok(())
+}
+
+/// Switch the icon style while the title runs. The newly drawn movie is
+/// pointed to by every store location already remembered, so the next load
+/// of the icon movie uses it. The old copies are intentionally kept: the
+/// title may still be reading them.
+pub fn set_style(new: Style) {
+    if style() == new {
+        return;
+    }
+    let original = kept().drawn.first().map(|drawn| drawn.original.clone());
+    if let Some(original) = original
+        && let Some(movie) = redrawn(original, new)
+    {
+        let mut kept = kept();
+        for stored in &mut kept.stored {
+            stored.redrawn = movie;
+        }
+    }
+    STYLE.store(new.as_u8(), Ordering::Release);
+    tracing::info!(style = ?new, "prompts: icon style switched for the active input");
 }
 
 /// A movie in memory, as the title's address text names it:
@@ -308,11 +334,11 @@ unsafe fn copy_of(memory: &InMemory) -> Option<Box<[u8]>> {
 /// The redrawn copy of `original`, drawn once for each distinct original.
 /// `None` when it is not the icon movie or cannot be drawn; an icon movie
 /// that cannot be drawn is remembered, and not tried again.
-fn redrawn(original: Box<[u8]>) -> Option<&'static [u8]> {
+fn redrawn(original: Box<[u8]>, style: Style) -> Option<&'static [u8]> {
     let drawn_before = |kept: &Kept| {
         kept.drawn
             .iter()
-            .find(|drawn| drawn.original == original)
+            .find(|drawn| drawn.original == original && drawn.style == style)
             .map(|drawn| drawn.redrawn)
     };
     {
@@ -331,7 +357,6 @@ fn redrawn(original: Box<[u8]>) -> Option<&'static [u8]> {
     }
     let fonts = OnceCell::new();
     let glyph = |character| fonts.get_or_init(Fonts::open).glyph(character);
-    let style = STYLE.get().copied().unwrap_or(Style::KeyCaps);
     let warning = match style.redraw(&original, &glyph) {
         Ok(drawn) => {
             let drawn = drawn.into_boxed_slice();
@@ -340,9 +365,13 @@ fn redrawn(original: Box<[u8]>) -> Option<&'static [u8]> {
                 return Some(redrawn);
             }
             let redrawn: &'static [u8] = Box::leak(drawn);
-            kept.drawn.push(Drawn { original, redrawn });
+            kept.drawn.push(Drawn { original, style, redrawn });
             drop(kept);
             match style {
+                Style::Xbox => tracing::info!(
+                    bytes = redrawn.len(),
+                    "prompts: stock Xbox icon movie kept"
+                ),
                 Style::KeyCaps => tracing::info!(
                     bytes = redrawn.len(),
                     "prompts: key caps drawn into the icon movie"
@@ -375,7 +404,7 @@ fn redrawn(original: Box<[u8]>) -> Option<&'static [u8]> {
 /// `memory` names bytes the title holds readable for this call.
 unsafe fn keep(memory: &InMemory) {
     // SAFETY: forwarded from the caller.
-    let redrawn = unsafe { copy_of(memory) }.and_then(redrawn);
+    let redrawn = unsafe { copy_of(memory) }.and_then(|original| redrawn(original, style()));
     let mut kept = kept();
     kept.stored.retain(|stored| stored.tag != memory.tag);
     let Some(redrawn) = redrawn else {
@@ -418,7 +447,10 @@ fn serve(title: &Title, out: *mut UiString, name: UiString, memory: &InMemory) {
     // way the title's function has just assigned it; the text is copied.
     unsafe { (title.assign_string)(out, text.as_ptr()) };
     if !SERVED.swap(true, Ordering::Relaxed) {
-        match STYLE.get().copied().unwrap_or(Style::KeyCaps) {
+        match style() {
+            Style::Xbox => {
+                tracing::info!("prompts: the title loads the stock Xbox icon movie");
+            }
             Style::KeyCaps => {
                 tracing::info!("prompts: the title loads the icon movie with key caps");
             }

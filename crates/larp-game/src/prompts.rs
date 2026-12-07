@@ -30,10 +30,30 @@ mod playstation;
 /// What the icon movie's button pictures become.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Style {
+    /// The title's stock Xbox button art, unchanged.
+    Xbox,
     /// Key caps of the keys the keyboard's stand-in gamepad binds.
     KeyCaps,
     /// A PlayStation pad's symbols, in the title's own button frames.
     PlayStation,
+}
+
+impl Style {
+    pub const fn as_u8(self) -> u8 {
+        match self {
+            Style::Xbox => 0,
+            Style::KeyCaps => 1,
+            Style::PlayStation => 2,
+        }
+    }
+
+    pub const fn from_u8(value: u8) -> Self {
+        match value {
+            2 => Style::PlayStation,
+            1 => Style::KeyCaps,
+            _ => Style::Xbox,
+        }
+    }
 }
 
 impl Style {
@@ -48,6 +68,7 @@ impl Style {
         glyph: &dyn Fn(char) -> Option<Glyph>,
     ) -> Result<Vec<u8>, Refusal> {
         match self {
+            Self::Xbox => Ok(movie.to_vec()),
             Self::KeyCaps => key_caps(movie, glyph),
             Self::PlayStation => playstation::playstation(movie, glyph),
         }
@@ -246,6 +267,19 @@ static BOUND_KEYS: OnceLock<Vec<(PadControl, Vec<u8>)>> = OnceLock::new();
 /// keeps its gamepad picture.
 pub fn use_bound_keys(keys: Vec<(PadControl, Vec<u8>)>) -> bool {
     BOUND_KEYS.set(keys).is_ok()
+}
+
+/// Switch the icon movie to `style` while the title runs. The hook must
+/// already be placed; the new style is used for subsequent movie requests.
+#[cfg(windows)]
+pub fn set_runtime_style(style: Style) {
+    hook::set_style(style);
+}
+
+/// Non-Windows stub; there is no icon-movie hook there.
+#[cfg(not(windows))]
+pub fn set_runtime_style(style: Style) {
+    let _ = style;
 }
 
 fn input_labels(controls: &[PadControl]) -> Option<Vec<&'static str>> {

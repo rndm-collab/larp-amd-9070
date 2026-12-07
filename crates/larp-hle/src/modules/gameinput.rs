@@ -15,7 +15,7 @@ use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::ops::Deref;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
@@ -203,6 +203,63 @@ static ACTIVITY: PadActivity = PadActivity::new();
 
 fn maps_keys() -> bool {
     ACTIVITY.maps_keys(mouse::controls_mode(), HOST_PAD_USED.load(Ordering::Relaxed), now())
+}
+
+/// Follow the input that is actually driving the game with the prompt icons.
+/// Only enabled by the runner when `LARP_PROMPTS=auto`; fixed choices stay fixed.
+static PROMPT_WATCH: AtomicBool = AtomicBool::new(false);
+static PROMPT_APPLIED: AtomicU8 = AtomicU8::new(u8::MAX);
+static PROMPT_CANDIDATE: AtomicU8 = AtomicU8::new(u8::MAX);
+static PROMPT_CANDIDATE_SINCE: AtomicU64 = AtomicU64::new(0);
+const PROMPT_DEBOUNCE_US: u64 = 600_000;
+
+pub fn enable_prompt_style_watcher() {
+    PROMPT_WATCH.store(true, Ordering::Relaxed);
+}
+
+fn active_prompt_style() -> larp_game::prompts::Style {
+    use larp_game::prompts::Style;
+    if mouse::controls_mode() == mouse::ControlsMode::Mnk {
+        return Style::KeyCaps;
+    }
+    let at = now();
+    let mut pad_active = false;
+    let mut sony = false;
+    for slot in 0..PADS {
+        if at < ACTIVITY.0[slot].load(Ordering::Relaxed) {
+            pad_active = true;
+            if host::ps_slot_is_playstation(slot) || playstation::present() {
+                sony = true;
+            }
+        }
+    }
+    if pad_active {
+        if sony { Style::PlayStation } else { Style::Xbox }
+    } else if mouse::mnk_enabled() {
+        Style::KeyCaps
+    } else {
+        Style::Xbox
+    }
+}
+
+fn watch_prompt_style(blocked: bool) {
+    if !PROMPT_WATCH.load(Ordering::Relaxed) || blocked {
+        return;
+    }
+    let style = active_prompt_style();
+    let code = style.as_u8();
+    if PROMPT_CANDIDATE.load(Ordering::Relaxed) != code {
+        PROMPT_CANDIDATE.store(code, Ordering::Relaxed);
+        PROMPT_CANDIDATE_SINCE.store(now(), Ordering::Relaxed);
+        return;
+    }
+    if code == PROMPT_APPLIED.load(Ordering::Relaxed) {
+        return;
+    }
+    if now().saturating_sub(PROMPT_CANDIDATE_SINCE.load(Ordering::Relaxed)) >= PROMPT_DEBOUNCE_US {
+        PROMPT_APPLIED.store(code, Ordering::Relaxed);
+        larp_game::prompts::set_runtime_style(style);
+    }
 }
 
 #[cfg(test)]
@@ -787,6 +844,9 @@ impl Hub {
         let events = self.state().poll(&self.devices, pads, keys, blocked);
         stats::polled();
         self.deliver(events);
+        // No source/state lock is held here, so the prompt redraw can take
+        // its own locks and read the mouse bindings safely.
+        watch_prompt_style(blocked);
     }
 
     /// Runs callbacks, never under our lock: they call back into us. One
@@ -1613,6 +1673,11 @@ mod host {
             ACTIVITY.gone(slot);
             PS_SLOT_IDS[slot].store(id, Ordering::Relaxed);
         }
+    }
+
+    /// Whether this slot currently holds a native PlayStation HID pad.
+    pub(super) fn ps_slot_is_playstation(slot: usize) -> bool {
+        PS_SLOT_IDS[slot].load(Ordering::Relaxed) != u64::MAX
     }
 
     #[derive(Default)]

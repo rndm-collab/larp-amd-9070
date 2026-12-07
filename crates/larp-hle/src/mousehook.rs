@@ -13,7 +13,8 @@
 //! call, times the sensitivity and the title's own zoom scale (`[block +
 //! 0x30]`, `[block + 0x34]`), is added to the deltas `[block + 0x00]`
 //! (heading) and `[block + 0x04]` (pitch): no stick, no dead zone, no
-//! smoothing, no acceleration. While the weapon / radio wheel is open, or
+//! acceleration. A small residual-carrying smoothing filter is opt-in via
+//! `LARP_MOUSE_SMOOTHING`. While the weapon / radio wheel is open, or
 //! the title has not asked for the camera lately (menus, the map), the mouse
 //! goes to the right stick as before. Nothing is hooked unless the hook's
 //! prologue matches that build's bytes.
@@ -65,8 +66,10 @@ static CAM_DX: AtomicI32 = AtomicI32::new(0);
 static CAM_DY: AtomicI32 = AtomicI32::new(0);
 /// When the title last asked for the camera (µs since [`START`]; 0: never).
 static LAST_LOOK_US: AtomicU64 = AtomicU64::new(0);
-/// `(block, when, dx, dy)` of the last hand-out, for the second camera.
-static BLEND_LATCH: Mutex<(usize, u64, i32, i32)> = Mutex::new((0, 0, 0, 0));
+/// `(block, when, dx, dy, pending_x, pending_y)` of the last hand-out: the
+/// counts are replayed for the second camera, the pending pair carries the
+/// held-back part of the smoothing filter between camera reads.
+static BLEND_LATCH: Mutex<(usize, u64, i32, i32, f32, f32)> = Mutex::new((0, 0, 0, 0, 0.0, 0.0));
 static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 fn parse_direct_camera(value: Option<&str>) -> bool {
@@ -90,6 +93,26 @@ static CAMERA_SENS: LazyLock<f32> = LazyLock::new(|| {
         .filter(|v| v.is_finite() && (0.00005..=0.05).contains(v))
         .unwrap_or(DEFAULT_CAMERA_SENS)
 });
+/// How much of each camera hand-out to hold back (0 = off, up to 0.9).
+/// The remainder is carried forward, so total rotation is conserved.
+static SMOOTHING: LazyLock<f32> = LazyLock::new(|| {
+    std::env::var("LARP_MOUSE_SMOOTHING")
+        .or_else(|_| std::env::var("LARP_MOUSE_SMOOTH"))
+        .ok()
+        .and_then(|v| v.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite() && (0.0..=0.9).contains(v))
+        .unwrap_or(0.0)
+});
+
+/// Residual-carrying low-pass filter. `alpha = 1 - smoothing` (1 = no filter).
+fn next_smoothed(pending: (f32, f32), dx: i32, dy: i32, alpha: f32) -> ((i32, i32), (f32, f32)) {
+    let a = alpha.clamp(0.0, 1.0);
+    let px = pending.0 + dx as f32;
+    let py = pending.1 + dy as f32;
+    let ix = (px * a).round() as i32;
+    let iy = (py * a).round() as i32;
+    ((ix, iy), (px - ix as f32, py - iy as f32))
+}
 
 thread_local! {
     /// Calls of `look_pull` under way on this thread: `(real_ret, block)`.
@@ -156,6 +179,10 @@ pub fn add_motion(dx: i32, dy: i32) {
 pub fn clear_motion() {
     CAM_DX.store(0, Ordering::Relaxed);
     CAM_DY.store(0, Ordering::Relaxed);
+    if let Ok(mut latch) = BLEND_LATCH.lock() {
+        latch.4 = 0.0;
+        latch.5 = 0.0;
+    }
 }
 
 /// Whether the mouse turns the camera directly now: the hook is in, the
@@ -176,14 +203,20 @@ fn take_motion(block: usize) -> (i32, i32) {
     let now = now_us();
     let last = LAST_LOOK_US.swap(now, Ordering::Relaxed);
     let mut latch = BLEND_LATCH.lock().unwrap_or_else(|e| e.into_inner());
-    let (last_block, last_us, last_dx, last_dy) = *latch;
+    let (last_block, last_us, last_dx, last_dy, pending_x, pending_y) = *latch;
     if block != last_block && last_block != 0 && now.saturating_sub(last_us) < BLEND_US {
         return (last_dx, last_dy);
     }
     let dx = CAM_DX.swap(0, Ordering::AcqRel);
     let dy = CAM_DY.swap(0, Ordering::AcqRel);
-    let (dx, dy) = if last == 0 || now.saturating_sub(last) >= LIVE_US { (0, 0) } else { (dx, dy) };
-    *latch = (block, now, dx, dy);
+    let stale = last == 0 || now.saturating_sub(last) >= LIVE_US;
+    let alpha = 1.0 - *SMOOTHING;
+    let ((dx, dy), pending) = if stale {
+        ((0, 0), (0.0, 0.0))
+    } else {
+        next_smoothed((pending_x, pending_y), dx, dy, alpha)
+    };
+    *latch = (block, now, dx, dy, pending.0, pending.1);
     (dx, dy)
 }
 
@@ -363,6 +396,7 @@ pub unsafe fn install(base: usize) {
         Ok(()) => tracing::info!(
             at = format_args!("{:#x}", PREFERRED + LOOK_PULL),
             radians_per_count = *CAMERA_SENS,
+            smoothing = *SMOOTHING,
             "mouse camera: direct 1:1 camera hook installed (LARP_MOUSE_CAMERA=direct)"
         ),
         Err(e) => {
@@ -374,7 +408,7 @@ pub unsafe fn install(base: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_direct_camera;
+    use super::{next_smoothed, parse_direct_camera};
 
     #[test]
     fn direct_camera_defaults_on_with_stick_opt_out() {
@@ -389,5 +423,41 @@ mod tests {
         assert!(!parse_direct_camera(Some("off")));
         assert!(!parse_direct_camera(Some("false")));
         assert!(!parse_direct_camera(Some(" OFF ")));
+    }
+
+    #[test]
+    fn smoothing_off_is_exact_and_carries_no_remainder() {
+        let ((dx, dy), pending) = next_smoothed((0.0, 0.0), 7, -3, 1.0);
+        assert_eq!((dx, dy), (7, -3));
+        assert_eq!(pending, (0.0, 0.0));
+    }
+
+    #[test]
+    fn smoothing_conserves_rotation_and_decays_when_input_stops() {
+        let mut pending = (0.0, 0.0);
+        let mut given = 0;
+        let mut emitted = 0;
+        for _ in 0..40 {
+            let (out, rest) = next_smoothed(pending, 10, 0, 0.5);
+            pending = rest;
+            given += 10;
+            emitted += out.0;
+        }
+        // The held-back remainder is delivered on later camera reads.
+        for _ in 0..40 {
+            let (out, rest) = next_smoothed(pending, 0, 0, 0.5);
+            pending = rest;
+            emitted += out.0;
+        }
+        assert_eq!(emitted, given);
+        assert!(pending.0.abs() < 0.5 && pending.1.abs() < 0.5);
+    }
+
+    #[test]
+    fn smoothing_alpha_is_clamped() {
+        let ((dx, dy), _) = next_smoothed((0.0, 0.0), 10, 10, -1.0);
+        assert_eq!((dx, dy), (0, 0));
+        let ((dx, dy), _) = next_smoothed((0.0, 0.0), 10, 10, 2.0);
+        assert_eq!((dx, dy), (10, 10));
     }
 }
