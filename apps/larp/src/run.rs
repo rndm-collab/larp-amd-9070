@@ -153,32 +153,29 @@ pub fn run(
             Some("xbox") => larp_game::prompts::Style::Xbox,
             Some("playstation" | "ps" | "dualsense") => larp_game::prompts::Style::PlayStation,
             Some("keys" | "keycaps" | "keyboard" | "kb") => larp_game::prompts::Style::KeyCaps,
-            // A connected but unused pad must not decide the startup style:
-            // use the active-input classifier, which starts on MnK.
-            _ => larp_hle::modules::gameinput::prompt_style_now(),
+            // One movie with Xbox/PS/KBM frames, switched live by the active
+            // device; startup seed comes from the classifier below.
+            _ => larp_game::prompts::Style::Auto,
         };
         let label = match style {
             larp_game::prompts::Style::Xbox => "stock Xbox symbols",
             larp_game::prompts::Style::PlayStation => "PlayStation symbols",
             larp_game::prompts::Style::KeyCaps => "Keyboard key caps",
+            larp_game::prompts::Style::Auto => "auto-switching Xbox/PS/KBM symbols",
         };
 
-        // Seed the bound keys even when the initial style is a pad: an auto
-        // switch to key caps later must show the real bindings.
+        // Frame 2 of the auto movie needs the real MnK bindings.
         if larp_hle::modules::gameinput::mouse::mnk_enabled() {
             larp_game::prompts::use_bound_keys(
                 larp_hle::modules::gameinput::mouse::bound_keys(),
             );
         }
+        let _ = auto;
+        larp_hle::modules::gameinput::seed_active_device();
 
         if let Some(b) = build {
             match unsafe { larp_game::prompts::hook::install(&image, b.key_prompts, style) } {
-                Ok(()) => {
-                    println!("prompts        {label}: hook placed");
-                    if auto {
-                        larp_hle::modules::gameinput::enable_prompt_style_watcher();
-                    }
-                }
+                Ok(()) => println!("prompts        {label}: hook placed"),
                 Err(refused) => println!("prompts        {label}: {refused}"),
             }
         }
@@ -622,6 +619,7 @@ fn auto_prompt_style() -> Option<larp_game::prompts::Style> {
             Some(larp_game::prompts::Style::KeyCaps) => "key caps",
             Some(larp_game::prompts::Style::PlayStation) => "PlayStation",
             Some(larp_game::prompts::Style::Xbox) | None => "Xbox",
+            Some(larp_game::prompts::Style::Auto) => "auto-switching",
         },
         "prompts: LARP_PROMPTS=auto picked the button style"
     );

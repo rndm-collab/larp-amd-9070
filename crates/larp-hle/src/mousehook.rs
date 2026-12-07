@@ -64,6 +64,8 @@ static RADIAL_WHEEL_CACHED_US: AtomicU64 = AtomicU64::new(0);
 /// Mouse counts not yet given to the camera.
 static CAM_DX: AtomicI32 = AtomicI32::new(0);
 static CAM_DY: AtomicI32 = AtomicI32::new(0);
+/// When raw mouse motion was last delivered, for prompt device detection.
+static LAST_MOTION_US: AtomicU64 = AtomicU64::new(0);
 /// When the title last asked for the camera (µs since [`START`]; 0: never).
 static LAST_LOOK_US: AtomicU64 = AtomicU64::new(0);
 /// `(block, when, dx, dy, pending_x, pending_y)` of the last hand-out: the
@@ -139,6 +141,13 @@ pub fn active() -> bool {
     BASE.load(Ordering::Acquire) != 0
 }
 
+/// Whether the mouse moved recently, so prompts can follow mouse input even
+/// when no key is held.
+pub fn mouse_moved_recently() -> bool {
+    let last = LAST_MOTION_US.load(Ordering::Relaxed);
+    last != 0 && now_us().saturating_sub(last) < 200_000
+}
+
 /// Refreshes the cached radial-wheel state from the 8 ms input poll thread.
 pub fn refresh_radial_wheel_cache() -> bool {
     let open = is_radial_wheel_active();
@@ -161,6 +170,9 @@ pub fn add_motion(dx: i32, dy: i32) {
     if BASE.load(Ordering::Relaxed) != 0 {
         CAM_DX.fetch_add(dx, Ordering::Relaxed);
         CAM_DY.fetch_add(dy, Ordering::Relaxed);
+        if dx != 0 || dy != 0 {
+            LAST_MOTION_US.store(now_us(), Ordering::Relaxed);
+        }
     }
 }
 

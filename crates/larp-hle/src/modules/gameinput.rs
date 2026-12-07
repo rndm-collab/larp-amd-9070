@@ -15,7 +15,7 @@ use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::ops::Deref;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
@@ -207,16 +207,6 @@ fn maps_keys() -> bool {
 
 /// Follow the input that is actually driving the game with the prompt icons.
 /// Only enabled by the runner when `LARP_PROMPTS=auto`; fixed choices stay fixed.
-static PROMPT_WATCH: AtomicBool = AtomicBool::new(false);
-static PROMPT_APPLIED: AtomicU8 = AtomicU8::new(u8::MAX);
-static PROMPT_CANDIDATE: AtomicU8 = AtomicU8::new(u8::MAX);
-static PROMPT_CANDIDATE_SINCE: AtomicU64 = AtomicU64::new(0);
-const PROMPT_DEBOUNCE_US: u64 = 600_000;
-
-pub fn enable_prompt_style_watcher() {
-    PROMPT_WATCH.store(true, Ordering::Relaxed);
-}
-
 /// The style the active input calls for right now; also used for the initial
 /// style so an MnK-only start does not pick console art from a connected but
 /// unused pad.
@@ -249,23 +239,37 @@ fn active_prompt_style() -> larp_game::prompts::Style {
     }
 }
 
-fn watch_prompt_style(blocked: bool) {
-    if !PROMPT_WATCH.load(Ordering::Relaxed) || blocked {
+/// Seeds the active-device tracker before any title thread starts.
+pub fn seed_active_device() {
+    use larp_core::pad::{ActiveDevice, set_active_device};
+    let device = match active_prompt_style() {
+        larp_game::prompts::Style::PlayStation => ActiveDevice::PlayStation,
+        larp_game::prompts::Style::KeyCaps => ActiveDevice::KeyboardMouse,
+        _ => ActiveDevice::Xbox,
+    };
+    set_active_device(device);
+}
+
+/// Notes real input device activity for the 3-frame prompt icon movie. Called
+/// on the poll thread after host state has been read and all locks are free.
+fn note_active_input(pads: &[Option<PadState>; PADS], keys: &[KeyState], blocked: bool) {
+    use larp_core::pad::{ActiveDevice, note_input_device};
+    if blocked {
         return;
     }
-    let style = active_prompt_style();
-    let code = style.as_u8();
-    if PROMPT_CANDIDATE.load(Ordering::Relaxed) != code {
-        PROMPT_CANDIDATE.store(code, Ordering::Relaxed);
-        PROMPT_CANDIDATE_SINCE.store(now(), Ordering::Relaxed);
-        return;
+    for (slot, pad) in pads.iter().enumerate() {
+        if pad.as_ref().is_some_and(PadState::pressed) {
+            let device = if host::ps_slot_is_playstation(slot) || playstation::present() {
+                ActiveDevice::PlayStation
+            } else {
+                ActiveDevice::Xbox
+            };
+            note_input_device(device);
+            return;
+        }
     }
-    if code == PROMPT_APPLIED.load(Ordering::Relaxed) {
-        return;
-    }
-    if now().saturating_sub(PROMPT_CANDIDATE_SINCE.load(Ordering::Relaxed)) >= PROMPT_DEBOUNCE_US {
-        PROMPT_APPLIED.store(code, Ordering::Relaxed);
-        larp_game::prompts::set_runtime_style(style);
+    if !keys.is_empty() || crate::mousehook::mouse_moved_recently() {
+        note_input_device(ActiveDevice::KeyboardMouse);
     }
 }
 
@@ -848,12 +852,12 @@ impl Hub {
         // Neutralise mapped mouse buttons as well as host keys/pads while
         // the settings overlay or pipeline prewarm owns input.
         let blocked = menu_input(&pads, &keys) || larp_gpu::pipeline::holding_input();
+        // Source lock is released; publish real device activity for the
+        // 3-frame prompt icon movie before the readings are consumed.
+        note_active_input(&pads, &keys, blocked);
         let events = self.state().poll(&self.devices, pads, keys, blocked);
         stats::polled();
         self.deliver(events);
-        // No source/state lock is held here, so the prompt redraw can take
-        // its own locks and read the mouse bindings safely.
-        watch_prompt_style(blocked);
     }
 
     /// Runs callbacks, never under our lock: they call back into us. One

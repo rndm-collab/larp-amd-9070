@@ -91,7 +91,7 @@ Without extra files, `larp.exe` reads pads through **XInput**, which only sees X
 4. As with the DualSense, close Steam (Steam Input) and remappers such as DS4Windows / BetterJoy, so the pad isn't seen twice.
 
 Notes:
-- **Button prompts follow the input in use.** With `LARP_PROMPTS=auto` the icons switch between keyboard key caps, PlayStation symbols and stock Xbox art as you use the mouse/keyboard or a pad (about 0.6 s debounce). The title may keep an already-loaded icon texture until it loads the movie again. To pin a style, set `LARP_PROMPTS` to `keys`, `playstation` or `xbox` in `launch.ps1`.
+- **Button prompts switch live with the input in use.** With `LARP_PROMPTS=auto` the icon movie holds all three styles as three frames per icon (0 Xbox, 1 PlayStation, 2 key caps); a hook on the title's sprite animation jumps each live icon to the frame of the device you last used, with a ~180 ms debounce. To pin one style, set `LARP_PROMPTS` to `keys`, `playstation` or `xbox` in `launch.ps1`.
 - **Input starts once pipeline compilation reaches 100 %**, the same as for any pad.
 
 ### Nintendo Layout: Buttons by Printed Letter Instead of Position
