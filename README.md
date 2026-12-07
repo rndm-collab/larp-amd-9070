@@ -1,4 +1,4 @@
-# larp (Community Enhanced Fork)
+# larp — AMD 1.2.0 Enhanced Build
 
 [![CI](https://github.com/gamingwithhomie/larp/actions/workflows/ci.yml/badge.svg)](https://github.com/gamingwithhomie/larp/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/gamingwithhomie/larp?label=latest%20stable)](https://github.com/gamingwithhomie/larp/releases/latest)
@@ -7,6 +7,11 @@
 A modified version of [VIctory](https://github.com/Marvisak/VIctory), a
 compatibility layer that runs an Xbox Series title natively on Windows from
 files the user supplies.
+
+This working copy is a **local build based on larp 1.2.0**, with upstream fixes and
+enhancements layered on top and **tuned/tested for AMD Radeon** (RX 9070 XT, Ryzen 7
+9800X3D, Windows 11, series-x profile, FSR, direct mouse camera). It is not an official
+larp release; see **[This Build](#this-build--amd--larp-120)** below.
 
 **This repository contains no game files, code or assets.** You need your own
 copy of the game. It is not affiliated with or endorsed by the game's
@@ -17,6 +22,43 @@ developer or publisher.
 > **Want to Help Review or Contribute?** Read **[CONTRIBUTING.md](CONTRIBUTING.md)** and check the **[Maintainer & Triage Call (#909)](https://github.com/gamingwithhomie/larp/discussions/909)**.
 >
 > **Radicle P2P Mirror (backup if GitHub is unavailable):** **`rad:z2nvNqdyYH5xcH1zYiBKDdUS7C2cn`** — browse on **[app.radicle.xyz](https://app.radicle.xyz/nodes/iris.radicle.xyz/rad:z2nvNqdyYH5xcH1zYiBKDdUS7C2cn)** or clone directly via `rad clone rad:z2nvNqdyYH5xcH1zYiBKDdUS7C2cn` / `git clone https://iris.radicle.xyz/z2nvNqdyYH5xcH1zYiBKDdUS7C2cn.git`.
+
+---
+
+## This Build — AMD / larp 1.2.0
+
+This repository is a self-contained working build, not a release channel. It starts from
+**larp 1.2.0** (`port/v121-perf` plus the 1.2.1 upstream fixes) and adds:
+
+- **AMD-specific stability and performance:** WaveSize(32) translation fallback,
+  `amdxc64` compiler-crash guarding and known-bad pipeline handling,
+  `LARP_COPY_MEMO=0` for consistent shadow resolution, and the upstream AMD fixes
+  carried in `7400ea9`.
+- **Corrected controls:** preset/profile machinery removed; F10 action rows match the
+  real binds (Space jump, Shift run, Ctrl crouch, Mouse3 melee). Keyboard driving is on
+  by default, and a mild residual-carrying mouse-smoothing filter is available in F10
+  and via `LARP_MOUSE_SMOOTHING`.
+- **Live button prompts:** one three-frame icon movie (Xbox / PlayStation / key caps)
+  with AS3/GFx vtable hooks that jump live sprites to the frame of the device actually
+  in use — no reload or restart.
+- **Gamepad support:** official SDL3 3.4.x beside the executable (XInput fallback), so
+  DualShock 4, DualSense and Switch/8BitDo pads work; the cursor is hidden only over
+  the game client area in gamepad-only mode (upstream #1538).
+- **Latency:** AMD Anti-Lag 2 (`antilag2` in `settings.ini`, F10 row, or
+  `LARP_ANTILAG2`), with an **Active** status in the menu; it yields while frame
+  generation runs.
+- **Cleanup:** obsolete build variants, debug symbols and stale branches removed;
+  `main` is the only branch.
+
+Run it from this folder with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\PLAY.ps1
+```
+
+`PLAY.ps1` uses the main release build in `target\release\` and keeps the tested
+settings (direct mouse camera, `LARP_COPY_MEMO=0`, auto prompts, mouse smoothing,
+shaders and library paths). Build from source with `cargo build --release -p larp`.
 
 ---
 
@@ -151,6 +193,36 @@ Huge thanks to everyone whose PRs, debugging, DRED/RGD captures, and hardware te
 - **Linux / SteamOS / Proton:** `@cadae`, `@r32601366`.
 - **Controls, Input, Ultrawide, UI & Localisation:** `@greedtv92`, `@IndianStalker`, `@Kassadd`, `@860776819`, `@Logard0`, `@Lynat1k`, `@Wraithstalker90`, `@H-Bole`, `@Magn-coder`, `@SheppardX`, `@Omnicrash`, `@compl3xity1337`.
 - **Fluxer Community Moderators:** **Xinsys** (`Xinsys#6772`) and **NotPecunia** (`9soqko#7988`).
+
+### Credits Specific to This Build
+
+- **[ReVIctory](https://github.com/zeex64/ReVIctory)** — `zeex64` and contributors for
+  the live three-frame Xbox/PlayStation/key-cap prompt mechanism (commit `6132897` and
+  its five follow-ups), ported into this build.
+- **Anti-Lag 2** — upstream larp work by **gabrielcorreabsb / SnakeD**, ported from
+  **RedHex** (`9ef8e0d3`) and originally **eikkapine / jaxe** (`09023980`).
+- **Gamepad-only cursor handling (#1538)** — `vanya890` (`b7e2063`, `1a66310`).
+- **SDL3 non-Xbox controller support documentation (#1081)** — `sulcov`.
+- **Every commit author in this repository's history** (the 1.2.0 base plus this
+  build), deduplicated by name:
+
+  ABDULKADİR ATEŞ (Kadir Ates), Arno, az1111mb, biega-dev, Bov3rs, BrandonCasa, Bud-Open,
+  Bruno Magalhães, c4k3ss, Callimann8, cadae, compl3xity1337, Christopher Helmbold,
+  DriifterSelf, Dyll-Dot, eikkapine, erdtreefaithful, ExzoTikStyle, eyyun, feng,
+  gamingwithhomie, gabrielcorreabsb (SnakeD), greedtv92, gunvalk, H-Bole, hederbrian,
+  Helkio, HolyRoses, iceboerg00, IndianStalker, iws322112, Iván, jaxe, Kal0s-design,
+  Kassadd, Kirk Sweeney (`kirksw`), ktaylor9200, Lakanya, Logan (`Logan1h`), Logard0,
+  Lynat1k, Magn-coder, Maia, Mathi5, mikakod, Mitto, Molier, morphberry, MrStuffnStuff,
+  nathan, niiniiniintje, NotPecunia, notaxeltv, nvdw1, Oliwier Kulczycki, Omnicrash,
+  owsware, P2xe1, Pavan Rikhi (`prikhi`), Pooldead, PrincessStellar, r32601366,
+  RedactedMule, Reece, RedHex, Robbie Groenewoudt, rtho782, Sanjeev Kumar, Sans0001010,
+  SheppardX, sh3nw4ld, skid, smacket (`smacket-dev`), snakeed, SophieTheDoe, Spo7ty,
+  Ssionn, SteamEngineAmur, StormicK, sulcov, susu (`860776819`), talfour, unluckiestly,
+  vanya890, viceframe, Wraithstalker90, weidana678-star, XueRuoMi, Xinsys, Yve,
+  yyc160, zackorenberg, zeex64, Zelbrad, ZerefDragnee1l (`Zeref`), ZOT.
+
+  Automated and local test identities (`OpenCode Agent`, `local`, `John Doe`, `j`) are
+  not counted as contributors.
 
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE).
 
