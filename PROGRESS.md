@@ -46,12 +46,31 @@ Repos consulted: `larpcity-larp` (upstream), `ReVIctory` (working dynamic-prompt
   `run.rs` chooses `Style::Auto` for auto and seeds the active device; `gameinput.rs` calls
   `note_input_device()` from real pad/key/mouse activity; docs updated.
 - Tests: 62 `larp-game`, 24 `larp-core`, 148 `larp-hle`, 43 `larp-formats` all pass.
-- Commit `580551a`; binary refreshed. Verification in game still pending.
+- Commit `580551a`; binary refreshed. In-game verification showed the 3-frame movie built and
+  loaded, but icons did not switch. Fix `0045646` gave `Auto` its own style code (it had been
+  decoded back as Xbox). Diagnostics then showed the `AdvanceFrame` hook was called, but the
+  3-frame sprites it saw belonged to a different, 825 KB movie
+  (`memory:$…,824949,0:str:00048(1063843)`), so our movie was never recognised.
+- Root cause: `ReVIctory` commit `6132897` was only the first of **six** commits needed. The
+  later ones (`947659b`, `8931a6d`, `ac11d13`, `f15fc27`, `df6b5f7`) add the parts that actually
+  make live swapping work; we had ported only the first. Ported the full final mechanism:
+  - `gfx.rs`: treat a sprite with no `SHOW_FRAME` as having 1 frame, so every icon gets 3.
+  - `HookOffsets` + `KNOWN_BUILDS`: `CreateCharacterInstance` `0x6634c40`, `~Sprite` `0x6637080`,
+    `ExecuteFrame0Events` `0x6637410`, SpriteDef vtable `0x66374b0`, MovieDataDef vtable
+    `0x66365e0`, LoadTaskData vtable `0x6636690`, `SetPlayState` `0xb57270`.
+  - `hook.rs`: vtable-verified `MovieDataDef -> LoadTaskData -> FileURL` check for our
+    `:darner:` movie; SpriteDef vtable + 3-frame check; register every icon sprite at AS3
+    construction and at frame-0 execution; unregister at destruction; set timeline bit
+    `0x0800` so `GotoFrame` works; keep `PlayState` stopped; sweep sprites on their owning
+    `MovieImpl`'s `Advance` thread when the active device changes.
+- Verified in-game: `prompts: registered first live 3-frame icon sprite via
+  CreateCharacterInstance … cur=0 want=2`, then `prompts: live icon sprite switched frame
+  from=0 to=2 after=2`. Zero dropped draws, no prompt errors.
 - Scratch worktree `D:\XBOXTrans\auto-prompts` is no longer needed.
 
 ## Known-good state
 
-- Last committed: `964097a` + `980f194`; `target-autofix\release\larp.exe` rebuilt after
-  `964097a` (the gfx helper commit is source-only, binary unchanged).
+- Last committed: full dynamic-prompt port above; `target-autofix\release\larp.exe` rebuilt
+  and launched, with in-game confirmation that a live icon sprite switched from frame 0 to 2.
 - `Launch-AutoFix.cmd`: `LARP_MOUSE_CAMERA=direct`, `LARP_MOUSE_SMOOTHING=0.25`,
   `LARP_COPY_MEMO=0`, `LARP_AUTO_CONFIRM=1`.

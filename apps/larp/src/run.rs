@@ -172,6 +172,10 @@ pub fn run(
         }
         let _ = auto;
         larp_hle::modules::gameinput::seed_active_device();
+        tracing::info!(
+            device = ?larp_core::pad::active_device(),
+            "prompts: active input device seeded"
+        );
 
         if let Some(b) = build {
             match unsafe { larp_game::prompts::hook::install(&image, b.key_prompts, style) } {

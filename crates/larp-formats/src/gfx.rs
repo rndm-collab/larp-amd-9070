@@ -483,7 +483,10 @@ impl<'a> Movie<'a> {
                 && !extra_frames.is_empty()
             {
                 let inner = tags(body, 4..body.len())?;
-                let orig_frames = u16_at(body, 2)?;
+                // A DEFINESPRITE with no SHOW_FRAME records zero frames, but a
+                // sprite still has its frame 0; give it one so every icon gets
+                // all three style frames (0 Xbox, 1 PS, 2 key caps).
+                let orig_frames = u16_at(body, 2)?.max(1);
                 let new_frames = orig_frames.checked_add(u16::try_from(extra_frames.len()).ok()?)?;
                 let mut new_body = Vec::with_capacity(body.len() + extra_frames.len() * 24);
                 new_body.extend(sprite_id.to_le_bytes());

@@ -98,10 +98,28 @@ pub struct HookOffsets {
     pub movie_address_builder: PointerOffset,
     /// The function that assigns C text to a UI runtime string.
     pub string_assign: CodeOffset,
+    /// `AS3Support::CreateCharacterInstance` vtable slot (`+0x20`): where every
+    /// AS3 sprite is constructed, so all icon sprites can be registered.
+    pub create_character_instance: PointerOffset,
+    /// `GFx::Sprite::~Sprite` deleting destructor vtable slot (`+0x000`, also
+    /// the base of the Sprite vtable, used to identify sprite instances).
+    pub sprite_dtor: PointerOffset,
     /// `GFx::Sprite::AdvanceFrame` vtable slot, hooked for live style swaps.
     pub sprite_advance_frame: PointerOffset,
+    /// `GFx::Sprite::ExecuteFrame0Events` vtable slot (`+0x390`): where a new
+    /// sprite's frame 0 tags have run and it can be switched safely.
+    pub sprite_execute_frame0: PointerOffset,
+    /// `GFx::SpriteDef::vtable`, used to tell icon SpriteDefs from root movies.
+    pub sprite_def_vtable: PointerOffset,
+    /// `GFx::MovieDataDef::vtable`, used before reading a movie's file URL.
+    pub movie_data_def_vtable: PointerOffset,
+    /// `GFx::LoadTaskData::vtable`, used before reading a movie's file URL.
+    pub load_task_data_vtable: PointerOffset,
     /// `GFx::Sprite::GotoFrame`, used to jump an icon sprite to its style frame.
     pub sprite_goto_frame: CodeOffset,
+    /// `GFx::Sprite::SetPlayState`, used to keep icon sprites stopped after a
+    /// frame switch so they do not cycle back to frame 0.
+    pub sprite_set_play_state: CodeOffset,
 }
 
 /// The icon numbers and the gamepad controls each one pictures: the
