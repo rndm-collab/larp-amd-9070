@@ -21,7 +21,7 @@ Repos consulted: `larpcity-larp` (upstream), `ReVIctory` (working dynamic-prompt
 - Light boiling / grainy shadows: investigated thoroughly; unaffected by TAA, FSR, RT settings,
   translator fixes, shadow quality, or camera hook. Treated as game/driver-side.
 
-## In progress — dynamic prompt icons (real-time)
+## Done — dynamic prompt icons (real-time)
 
 - Found the working mechanism in `D:\XBOXTrans\ReVIctory` commit `6132897`
   ("prompts: live mid-game Xbox/PlayStation/KBM auto-swapping"): build **one movie with three
@@ -42,16 +42,12 @@ Repos consulted: `larpcity-larp` (upstream), `ReVIctory` (working dynamic-prompt
   - `crates/larp-game/src/prompts/hook.rs`: sprite layout constants, `Title` with
     `advance_frame`/`goto_frame`, `install()` hooking the vtable slot when style is Auto;
     `cache_insert` / `movie_def_is_ours` / `sprite_advance_frame` still to add.
-- Still to do:
-  - Add `cache_insert`, `movie_def_is_ours` (check tag `darner:`), `sprite_advance_frame` to hook.rs.
-  - Add Auto log arms and update the two tests that construct `Title`.
-  - `crates/larp-game/src/lib.rs`: add the two offsets to `KNOWN_BUILDS`.
-  - `apps/larp/src/run.rs`: choose `Style::Auto` when `LARP_PROMPTS` is auto; keep explicit
-    `xbox/keys/playstation`; remove the old runtime watcher; keep seeded bound keys.
-  - `crates/larp-hle/src/modules/gameinput.rs`: replace `watch_prompt_style()` with
-    `larp_core::pad::note_input_device(...)` on real pad/key activity; seed at startup.
-  - Build, test, refresh `target-autofix`, launch, verify live switching.
-- Commit so far for the port: `980f194` (gfx helpers). Scratch worktree: `D:\XBOXTrans\auto-prompts`.
+- Completed: hook.rs sprite functions + Auto log arms + test fix; offsets in `KNOWN_BUILDS`;
+  `run.rs` chooses `Style::Auto` for auto and seeds the active device; `gameinput.rs` calls
+  `note_input_device()` from real pad/key/mouse activity; docs updated.
+- Tests: 62 `larp-game`, 24 `larp-core`, 148 `larp-hle`, 43 `larp-formats` all pass.
+- Commit `580551a`; binary refreshed. Verification in game still pending.
+- Scratch worktree `D:\XBOXTrans\auto-prompts` is no longer needed.
 
 ## Known-good state
 
