@@ -50,7 +50,7 @@ This repository is a self-contained working build, not a release channel. It sta
 - **Cleanup:** obsolete build variants, debug symbols and stale branches removed;
   `main` is the only branch.
 
-Run it from this folder with:
+Run it by double-clicking **`Play.lnk`** (uses **`PLAY.ico`**), or from PowerShell:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\PLAY.ps1
