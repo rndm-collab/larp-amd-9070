@@ -34,17 +34,13 @@ echo.
 set "COPYDATA=0"
 if "%SEPARATE%"=="0" goto :copy_done
 set "COPYDATA=Y"
-set /p "COPYDATA=Copy saves, storage and shader cache from the shared larp folders? [Y/n]: "
+set /p "COPYDATA=Copy only saves from the shared larp folder? [Y/n]: "
 if /i "%COPYDATA%"=="n" set "COPYDATA=0"
 if /i "%COPYDATA%"=="no" set "COPYDATA=0"
 if "%COPYDATA%"=="0" goto :copy_done
-if exist "%LOCALAPPDATA%\larp\data-experimental\" (
-  echo Copying saves, storage and settings from the shared larp data folder
-  xcopy /e /i /y /q "%LOCALAPPDATA%\larp\data-experimental\*" "%DATA_DIR%\" >nul
-)
-if exist "%LOCALAPPDATA%\larp\cache-experimental\" (
-  echo Copying the shader cache from the shared larp cache folder
-  xcopy /e /i /y /q "%LOCALAPPDATA%\larp\cache-experimental\*" "%CACHE_DIR%\" >nul
+if exist "%LOCALAPPDATA%\larp\data-experimental\7952987A\saves\" (
+  echo Copying saves from the shared larp folder
+  xcopy /e /i /y /q "%LOCALAPPDATA%\larp\data-experimental\7952987A\saves\*" "%DATA_DIR%\7952987A\saves\" >nul
 )
 :copy_done
 echo.

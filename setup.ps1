@@ -62,22 +62,18 @@ try {
     $doCopy = $false
     if ($useSeparate) {
         if ($CopyData -eq '') {
-            $answer = Read-Host 'Copy saves, storage and shader cache from the shared larp folders? [Y/n]'
+            $answer = Read-Host 'Copy only saves from the shared larp folder? [Y/n]'
             $doCopy = $answer -notmatch '^(n|no)$'
         } else {
             $doCopy = $CopyData -notmatch '^(n|no|0|false)$'
         }
         if ($doCopy) {
-            $oldData = Join-Path $env:LOCALAPPDATA 'larp\data-experimental'
-            $oldCache = Join-Path $env:LOCALAPPDATA 'larp\cache-experimental'
-            New-Item -ItemType Directory -Force -Path $dataDir, $cacheDir | Out-Null
-            if (Test-Path -LiteralPath $oldData) {
-                Write-Host "Copying saves, storage and settings from $oldData"
-                Copy-Item (Join-Path $oldData '*') $dataDir -Recurse -Force
-            }
-            if (Test-Path -LiteralPath $oldCache) {
-                Write-Host "Copying the shader cache from $oldCache"
-                Copy-Item (Join-Path $oldCache '*') $cacheDir -Recurse -Force
+            $oldSaves = Join-Path $env:LOCALAPPDATA 'larp\data-experimental\7952987A\saves'
+            $newSaves = Join-Path $dataDir '7952987A\saves'
+            if (Test-Path -LiteralPath $oldSaves) {
+                New-Item -ItemType Directory -Force -Path $newSaves | Out-Null
+                Write-Host "Copying saves from $oldSaves"
+                Copy-Item (Join-Path $oldSaves '*') $newSaves -Recurse -Force
             }
         }
         Write-Host ''
