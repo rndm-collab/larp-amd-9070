@@ -68,6 +68,8 @@ static REBIND_CAPTURING: AtomicBool = AtomicBool::new(false);
 static REBIND_MOUSE_VK: AtomicU8 = AtomicU8::new(0);
 static CONFIG_REV: AtomicU64 = AtomicU64::new(0);
 static SENS_BITS: AtomicU32 = AtomicU32::new(0);
+/// Direct-camera mouse smoothing (0 = off, up to 0.9), shared with the camera hook.
+static SMOOTH_BITS: AtomicU32 = AtomicU32::new(0.25_f32.to_bits());
 static INVERT_Y: AtomicBool = AtomicBool::new(false);
 static WHEEL_INVERT: AtomicBool = AtomicBool::new(false);
 /// `lmb_melee` / `LARP_LMB_MELEE` (off by default): on foot and unarmed, the
@@ -603,6 +605,7 @@ struct LiveStore {
     vehicle_auto_center: AutoCenterMode,
     keyboard_driving: bool,
     enabled: bool,
+    smoothing: f32,
 }
 
 fn default_controls_save_path() -> PathBuf {
@@ -797,6 +800,7 @@ fn save_atomic(path: &Path, text: &str) -> std::io::Result<()> {
 
 fn sync_atomics(s: &LiveStore) {
     SENS_BITS.store(s.sens.to_bits(), Ordering::Relaxed);
+    SMOOTH_BITS.store(s.smoothing.to_bits(), Ordering::Relaxed);
     INVERT_Y.store(s.invert_y, Ordering::Relaxed);
     WHEEL_INVERT.store(s.wheel_invert, Ordering::Relaxed);
     VEHICLE_AUTO_CENTER_MODE.store(s.vehicle_auto_center as u8, Ordering::Relaxed);
@@ -816,6 +820,12 @@ fn store() -> &'static Mutex<LiveStore> {
             .and_then(|s| s.trim().parse::<f32>().ok())
             .filter(|v| v.is_finite() && *v > 0.05)
             .unwrap_or(1.0);
+        let mut smoothing = std::env::var("LARP_MOUSE_SMOOTHING")
+            .or_else(|_| std::env::var("LARP_MOUSE_SMOOTH"))
+            .ok()
+            .and_then(|v| v.trim().parse::<f32>().ok())
+            .filter(|v| v.is_finite() && (0.0..=0.9).contains(v))
+            .unwrap_or(0.25);
         let mut invert_y = std::env::var("LARP_MOUSE_INVERT_Y")
             .or_else(|_| std::env::var("DARNER_MOUSE_INVERT_Y"))
             .is_ok_and(|v| v.trim() == "1");
@@ -827,8 +837,13 @@ fn store() -> &'static Mutex<LiveStore> {
             .ok()
             .and_then(|v| AutoCenterMode::parse(&v))
             .unwrap_or(AutoCenterMode::On);
-        let mut keyboard_driving =
-            std::env::var("LARP_KEYBOARD_DRIVING").is_ok_and(|v| v.trim() == "1");
+        // On by default; an explicit 0 / off / false / no disables it.
+        let mut keyboard_driving = std::env::var("LARP_KEYBOARD_DRIVING")
+            .map(|v| {
+                let v = v.trim().to_ascii_lowercase();
+                !matches!(v.as_str(), "0" | "off" | "false" | "no")
+            })
+            .unwrap_or(true);
         let mut enabled = controls_mode() != ControlsMode::Pad;
 
         let mut custom: HashMap<String, String> = HashMap::new();
@@ -883,6 +898,13 @@ fn store() -> &'static Mutex<LiveStore> {
             if v.is_finite() && v >= 0.01 {
                 sens = v;
             }
+        }
+        if let Some(v) = custom.get("smoothing")
+            && let Some(value) = v.trim().parse::<f32>().ok()
+            && value.is_finite()
+            && (0.0..=0.9).contains(&value)
+        {
+            smoothing = value;
         }
         if let Some(v) = custom.get("invert_y") {
             invert_y = v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("on");
@@ -945,6 +967,7 @@ fn store() -> &'static Mutex<LiveStore> {
         }
         tracing::info!(
             sensitivity = sens,
+            smoothing,
             invert_y,
             wheel_invert = wheel_inv,
             binds = bindings.buttons.len(),
@@ -957,6 +980,7 @@ fn store() -> &'static Mutex<LiveStore> {
             entries: custom,
             bindings,
             sens,
+            smoothing,
             invert_y,
             wheel_invert: wheel_inv,
             vehicle_auto_center: auto_center,
@@ -1046,6 +1070,16 @@ pub(crate) fn set_sensitivity(sens: f32) -> Result<PathBuf, String> {
         s.entries.insert("sensitivity".to_owned(), val.clone());
         s.entries.remove("mouse_sensitivity");
         s.raw_text = upsert_ini_key(&s.raw_text, "sensitivity", &["mouse_sensitivity"], &val);
+    })
+}
+
+pub(crate) fn set_mouse_smoothing(value: f32) -> Result<PathBuf, String> {
+    let clamped = value.clamp(0.0, 0.9);
+    mutate_and_save(|s| {
+        s.smoothing = clamped;
+        let val = format!("{clamped:.2}");
+        s.entries.insert("smoothing".to_owned(), val.clone());
+        s.raw_text = upsert_ini_key(&s.raw_text, "smoothing", &[], &val);
     })
 }
 
@@ -1171,6 +1205,7 @@ fn default_controls_ini_text(keyboard_driving: bool) -> String {
         "# Mouse & Keyboard controls for larp (editable live via F10 -> Controls)".to_owned(),
         "enabled = 1".to_owned(),
         "sensitivity = 1.00".to_owned(),
+        "smoothing = 0.25".to_owned(),
         "invert_y = 0".to_owned(),
         "wheel_invert = 0".to_owned(),
         "vehicle_auto_center = 1".to_owned(),
@@ -1192,6 +1227,7 @@ pub(crate) fn reset_defaults() -> Result<PathBuf, String> {
         s.raw_text = default_controls_ini_text(s.keyboard_driving);
         s.entries = parse_ini_text(&s.raw_text);
         s.sens = 1.0;
+        s.smoothing = 0.25;
         s.invert_y = false;
         s.wheel_invert = false;
         s.vehicle_auto_center = AutoCenterMode::On;
@@ -1300,6 +1336,13 @@ pub(super) fn discard_motion() {
 pub fn look_sensitivity() -> f32 {
     let _ = load_config();
     f32::from_bits(SENS_BITS.load(Ordering::Relaxed)).max(0.01)
+}
+
+/// Direct-camera mouse smoothing (`controls.ini` `smoothing`,
+/// `LARP_MOUSE_SMOOTHING`; 0.25 by default, 0 = off).
+pub fn mouse_smoothing() -> f32 {
+    let _ = load_config();
+    f32::from_bits(SMOOTH_BITS.load(Ordering::Relaxed)).clamp(0.0, 0.9)
 }
 
 /// Runtime camera look: `look_sensitivity()` times `ads_sensitivity` while

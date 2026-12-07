@@ -64,11 +64,15 @@ const SENS_STEPS: &[f32] = &[
     0.20, 0.35, 0.50, 0.75, 1.00, 1.25, 1.50, 2.00, 2.50, 3.00, 4.00, 5.00,
 ];
 
+/// Direct-camera mouse smoothing strengths offered in `F10 -> Controls`.
+const SMOOTH_STEPS: &[f32] = &[0.0, 0.1, 0.2, 0.25, 0.4, 0.6, 0.9];
+
 /// Rows of the `Controls` tab: MnK options, rebindable actions, and Reset.
 #[derive(Clone, Copy, Debug)]
 enum ControlRow {
     Enabled,
     Sensitivity,
+    Smoothing,
     InvertY,
     WheelInvert,
     VehicleAutoCenter,
@@ -81,6 +85,7 @@ fn control_rows() -> Vec<ControlRow> {
     let mut rows = vec![
         ControlRow::Enabled,
         ControlRow::Sensitivity,
+        ControlRow::Smoothing,
         ControlRow::InvertY,
         ControlRow::WheelInvert,
         ControlRow::VehicleAutoCenter,
@@ -247,6 +252,18 @@ fn nearest_sens_idx(sens: f32) -> usize {
                 .unwrap_or(std::cmp::Ordering::Equal)
         })
         .map_or(4, |(i, _)| i)
+}
+
+fn nearest_smooth_idx(value: f32) -> usize {
+    SMOOTH_STEPS
+        .iter()
+        .enumerate()
+        .min_by(|(_, a), (_, b)| {
+            ((*a - value).abs())
+                .partial_cmp(&((*b - value).abs()))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .map_or(3, |(i, _)| i)
 }
 
 /// Legacy signature kept for callers/tests without raw key list.
@@ -487,6 +504,7 @@ fn control_choice_count(row: ControlRow) -> usize {
         ControlRow::VehicleAutoCenter => 3,
         ControlRow::ResetDefaults => 1,
         ControlRow::Sensitivity => SENS_STEPS.len(),
+        ControlRow::Smoothing => SMOOTH_STEPS.len(),
         ControlRow::Bind(_) => 0,
     }
 }
@@ -495,6 +513,7 @@ fn control_current_edit_idx(row: ControlRow) -> usize {
     match row {
         ControlRow::Enabled => usize::from(mouse::live_enabled()),
         ControlRow::Sensitivity => nearest_sens_idx(mouse::look_sensitivity()),
+        ControlRow::Smoothing => nearest_smooth_idx(mouse::mouse_smoothing()),
         ControlRow::InvertY => usize::from(mouse::look_invert_y()),
         ControlRow::WheelInvert => usize::from(mouse::wheel_invert()),
         ControlRow::VehicleAutoCenter => match mouse::vehicle_auto_center_mode() {
@@ -530,6 +549,7 @@ fn control_edit_choice_text(row: ControlRow, idx: usize) -> String {
             _ => "on".to_owned(),
         },
         ControlRow::Sensitivity => format!("{:.2}", SENS_STEPS[idx.min(SENS_STEPS.len() - 1)]),
+        ControlRow::Smoothing => format!("{:.2}", SMOOTH_STEPS[idx.min(SMOOTH_STEPS.len() - 1)]),
         ControlRow::ResetDefaults => "restore defaults".to_owned(),
         ControlRow::Bind(_) => String::new(),
     }
@@ -552,6 +572,15 @@ fn apply_control_edit(s: &mut State, row: ControlRow, idx: usize) {
             mouse::set_sensitivity(sens).map(|p| {
                 format!(
                     "Mouse sensitivity -> {sens:.2} ({})",
+                    p.file_name().unwrap_or_default().to_string_lossy()
+                )
+            })
+        }
+        ControlRow::Smoothing => {
+            let value = SMOOTH_STEPS[idx.min(SMOOTH_STEPS.len() - 1)];
+            mouse::set_mouse_smoothing(value).map(|p| {
+                format!(
+                    "Mouse smoothing -> {value:.2} ({})",
                     p.file_name().unwrap_or_default().to_string_lossy()
                 )
             })
@@ -871,6 +900,12 @@ fn control_row_info(item: ControlRow) -> (&'static str, String, &'static str, &'
             format!("{:.2}", mouse::look_sensitivity()),
             "now",
             "Mouse look speed multiplier (works for both stick and direct camera; [ and ] adjust live).",
+        ),
+        ControlRow::Smoothing => (
+            "Mouse smoothing",
+            format!("{:.2}", mouse::mouse_smoothing()),
+            "now",
+            "Smooths the direct 1:1 mouse camera by holding back part of each camera read and carrying the rest forward. 0 = raw input; higher values are smoother but add a little latency.",
         ),
         ControlRow::InvertY => (
             "Invert mouse Y",

@@ -93,17 +93,6 @@ static CAMERA_SENS: LazyLock<f32> = LazyLock::new(|| {
         .filter(|v| v.is_finite() && (0.00005..=0.05).contains(v))
         .unwrap_or(DEFAULT_CAMERA_SENS)
 });
-/// How much of each camera hand-out to hold back (0 = off, up to 0.9).
-/// The remainder is carried forward, so total rotation is conserved.
-static SMOOTHING: LazyLock<f32> = LazyLock::new(|| {
-    std::env::var("LARP_MOUSE_SMOOTHING")
-        .or_else(|_| std::env::var("LARP_MOUSE_SMOOTH"))
-        .ok()
-        .and_then(|v| v.trim().parse::<f32>().ok())
-        .filter(|v| v.is_finite() && (0.0..=0.9).contains(v))
-        .unwrap_or(0.0)
-});
-
 /// Residual-carrying low-pass filter. `alpha = 1 - smoothing` (1 = no filter).
 fn next_smoothed(pending: (f32, f32), dx: i32, dy: i32, alpha: f32) -> ((i32, i32), (f32, f32)) {
     let a = alpha.clamp(0.0, 1.0);
@@ -210,7 +199,7 @@ fn take_motion(block: usize) -> (i32, i32) {
     let dx = CAM_DX.swap(0, Ordering::AcqRel);
     let dy = CAM_DY.swap(0, Ordering::AcqRel);
     let stale = last == 0 || now.saturating_sub(last) >= LIVE_US;
-    let alpha = 1.0 - *SMOOTHING;
+    let alpha = 1.0 - mouse::mouse_smoothing();
     let ((dx, dy), pending) = if stale {
         ((0, 0), (0.0, 0.0))
     } else {
@@ -396,7 +385,7 @@ pub unsafe fn install(base: usize) {
         Ok(()) => tracing::info!(
             at = format_args!("{:#x}", PREFERRED + LOOK_PULL),
             radians_per_count = *CAMERA_SENS,
-            smoothing = *SMOOTHING,
+            smoothing = mouse::mouse_smoothing(),
             "mouse camera: direct 1:1 camera hook installed (LARP_MOUSE_CAMERA=direct)"
         ),
         Err(e) => {
