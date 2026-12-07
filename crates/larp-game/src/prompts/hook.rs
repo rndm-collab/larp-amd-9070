@@ -254,11 +254,9 @@ impl<'a> InMemory<'a> {
 /// The address text for one of our movies, tagged with the name the movie
 /// was asked for by. With the store's own tag in the text instead, the
 /// title's screen stayed black (Series 1.0.2.1, measured).
-fn address_text(movie: &[u8], name: &str, style_code: u8) -> Option<CString> {
-    // The style is part of the tag so a switch asks the title for a distinct
-    // movie and it decodes the new art instead of keeping the old texture.
+fn address_text(movie: &[u8], name: &str) -> Option<CString> {
     CString::new(format!(
-        "memory:${:016X},{},0:darner:{style_code}:{name}",
+        "memory:${:016X},{},0:darner:{name}",
         movie.as_ptr().addr(),
         movie.len()
     ))
@@ -441,7 +439,7 @@ fn serve(title: &Title, out: *mut UiString, name: UiString, memory: &InMemory) {
     };
     // SAFETY: the name in the caller's record, owned by the caller.
     let Some(text) =
-        unsafe { UiText::read(name) }.and_then(|name| address_text(movie, name.as_str(), style().as_u8()))
+        unsafe { UiText::read(name) }.and_then(|name| address_text(movie, name.as_str()))
     else {
         return;
     };
@@ -505,7 +503,6 @@ mod tests {
     use std::sync::Mutex;
 
     use super::super::fixtures::{icon_movie, known_icons};
-    use crate::prompts::Style;
     use super::{
         InMemory, LARGEST_MOVIE_BYTES, Location, Request, TEXT_BUFFER_BYTES, TITLE, Title,
         UiString, UiText, address_text, movie_address,
@@ -560,14 +557,14 @@ mod tests {
     fn our_address_text_parses_back_to_our_movie() {
         let movie = [1u8; 9];
 
-        let text = address_text(&movie, "our.movie", Style::KeyCaps.as_u8()).unwrap();
+        let text = address_text(&movie, "our.movie").unwrap();
 
         assert_eq!(
             InMemory::parse(text.to_str().unwrap()),
             Some(InMemory {
                 address: movie.as_ptr().addr(),
                 len: 9,
-                tag: "darner:1:our.movie",
+                tag: "darner:our.movie",
             })
         );
     }
@@ -685,7 +682,7 @@ mod tests {
         let served = ask(3, &name, &one);
         assert_eq!(served.len(), 1);
         let ours = InMemory::parse(&served[0]).unwrap();
-        assert_eq!(ours.tag, "darner:0:our.movie");
+        assert_eq!(ours.tag, "darner:our.movie");
         assert_ne!(ours.address, icons.as_ptr().addr());
         // Only a movie loaded by a movie is answered with the copy.
         assert_eq!(ask(2, &name, &one), [""; 0]);

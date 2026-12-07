@@ -153,7 +153,9 @@ pub fn run(
             Some("xbox") => larp_game::prompts::Style::Xbox,
             Some("playstation" | "ps" | "dualsense") => larp_game::prompts::Style::PlayStation,
             Some("keys" | "keycaps" | "keyboard" | "kb") => larp_game::prompts::Style::KeyCaps,
-            _ => auto_prompt_style().unwrap_or(larp_game::prompts::Style::Xbox),
+            // A connected but unused pad must not decide the startup style:
+            // use the active-input classifier, which starts on MnK.
+            _ => larp_hle::modules::gameinput::prompt_style_now(),
         };
         let label = match style {
             larp_game::prompts::Style::Xbox => "stock Xbox symbols",
@@ -601,6 +603,7 @@ impl LoaderLock {
 /// mouse & keyboard is asked for (`LARP_CONTROLS=mnk`) or no controller is
 /// connected, PlayStation symbols for a DualSense/DS4, else the stock Xbox
 /// prompts (`None`).
+#[allow(dead_code)]
 fn auto_prompt_style() -> Option<larp_game::prompts::Style> {
     use larp_hle::modules::gameinput::{self, mouse::ControlsMode};
     let mode = gameinput::mouse::controls_mode();

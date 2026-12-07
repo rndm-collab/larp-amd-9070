@@ -217,6 +217,13 @@ pub fn enable_prompt_style_watcher() {
     PROMPT_WATCH.store(true, Ordering::Relaxed);
 }
 
+/// The style the active input calls for right now; also used for the initial
+/// style so an MnK-only start does not pick console art from a connected but
+/// unused pad.
+pub fn prompt_style_now() -> larp_game::prompts::Style {
+    active_prompt_style()
+}
+
 fn active_prompt_style() -> larp_game::prompts::Style {
     use larp_game::prompts::Style;
     if mouse::controls_mode() == mouse::ControlsMode::Mnk {
