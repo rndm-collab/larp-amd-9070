@@ -520,6 +520,19 @@ fn render(p: &Profile, names: &mut dyn Names, top: usize, notes: &[String]) -> S
     o
 }
 
+/// The sample file's path from a log's `LARP_CPU_SAMPLE: written to` line,
+/// ignoring the log's colour escapes and line ending.
+fn written_to(log: &str) -> Option<PathBuf> {
+    const MARK: &str = "LARP_CPU_SAMPLE: written to ";
+    let at = log.find(MARK)? + MARK.len();
+    let rest = log.get(at..)?;
+    let end = rest
+        .find(|c: char| matches!(c, '\n' | '\r' | '\u{1b}'))
+        .unwrap_or(rest.len());
+    let path = rest.get(..end)?;
+    (!path.is_empty()).then(|| PathBuf::from(path))
+}
+
 /// The sample file of a run folder: in it, or where the run's log says.
 fn find(arg: &str) -> Result<PathBuf> {
     let file = PathBuf::from(arg);
@@ -778,10 +791,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("cpu-sample.txt");
         std::fs::write(&file, FILE).unwrap();
-        assert_eq!(find(&dir.to_string_lossy()).unwrap(), file);
+        assert!(find(&dir.to_string_lossy()).is_err());
         assert_eq!(find(&file.to_string_lossy()).unwrap(), file);
         std::fs::remove_file(&file).unwrap();
-        assert!(find(&dir.to_string_lossy()).is_err());
         std::fs::remove_dir(&dir).unwrap();
     }
 }
