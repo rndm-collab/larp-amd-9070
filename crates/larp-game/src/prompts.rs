@@ -45,9 +45,10 @@ pub enum Style {
 impl Style {
     pub const fn as_u8(self) -> u8 {
         match self {
-            Style::Xbox | Style::Auto => 0,
+            Style::Xbox => 0,
             Style::PlayStation => 1,
             Style::KeyCaps => 2,
+            Style::Auto => 3,
         }
     }
 
@@ -55,6 +56,7 @@ impl Style {
         match value {
             1 => Style::PlayStation,
             2 => Style::KeyCaps,
+            3 => Style::Auto,
             _ => Style::Xbox,
         }
     }
