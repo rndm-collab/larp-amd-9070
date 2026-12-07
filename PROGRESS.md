@@ -92,5 +92,9 @@ Repos consulted: `larpcity-larp` (upstream), `ReVIctory` (working dynamic-prompt
 
 - Last committed: full dynamic-prompt port above; `target-autofix\release\larp.exe` rebuilt
   and launched, with in-game confirmation that a live icon sprite switched from frame 0 to 2.
-- `Launch-AutoFix.cmd`: `LARP_MOUSE_CAMERA=direct`, `LARP_MOUSE_SMOOTHING=0.25`,
-  `LARP_COPY_MEMO=0`, `LARP_AUTO_CONFIRM=1`.
+- `PLAY.ps1`: `LARP_MOUSE_CAMERA=direct`, `LARP_MOUSE_SMOOTHING=0.40`,
+  `LARP_COPY_MEMO=0`, `LARP_AUTO_CONFIRM=0`, `LARP_FRAME_RATE=60`,
+  `LARP_FRAME_GENERATOR=fsr` (generation stays off), `LARP_REFLEX=off`,
+  `LARP_ANTILAG2=1`, `LARP_PROMPTS=auto`.
+- Shared source copy in `D:\XBOXTrans\latest-share` (source-only, prebuilt option,
+  `setup.cmd` / `setup.ps1` with game-file picker, runtime downloads and the same defaults).
