@@ -59,6 +59,7 @@ pub(crate) fn maybe_start() {
 /// [`TIMEOUT`] passes. The state is always released before returning.
 fn run() {
     let started = Instant::now();
+    gameinput::auto_confirm_active(true);
     std::thread::sleep(FIRST_PRESS);
     loop {
         if larp_gpu::capture::world_reached() {
@@ -81,6 +82,8 @@ fn run() {
         std::thread::sleep(INTERVAL - HOLD);
     }
     gameinput::auto_confirm_a(false);
+    // One clean device removal when the helper ends, not one per press.
+    gameinput::auto_confirm_active(false);
 }
 
 #[cfg(test)]

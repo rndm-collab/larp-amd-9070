@@ -102,10 +102,18 @@ const RIGHT_SHOULDER: u32 = 0x800;
 const LEFT_STICK: u32 = 0x1000;
 const RIGHT_STICK: u32 = 0x2000;
 
-/// Whether the startup auto-confirm helper is holding A on pad slot 0.
-/// The state is merged into the game's own GameInput readings by `State::poll`;
-/// no host keystroke, mouse click or window focus is involved.
+/// Whether the startup auto-confirm helper is running, and whether it is
+/// holding A on pad slot 0. The state is merged into the game's own GameInput
+/// readings by `State::poll`; no host keystroke, mouse click or window focus
+/// is involved.
+static AUTO_CONFIRM_ACTIVE: AtomicBool = AtomicBool::new(false);
 static AUTO_CONFIRM_A: AtomicBool = AtomicBool::new(false);
+
+/// The helper's whole window, not just a press: slot 0 stays connected so a
+/// controller disconnecting does not make a pad appear and vanish each press.
+pub(crate) fn auto_confirm_active(running: bool) {
+    AUTO_CONFIRM_ACTIVE.store(running, Ordering::Relaxed);
+}
 
 /// Held (or released) by `auto_confirm` while the title is at a startup screen.
 pub(crate) fn auto_confirm_a(held: bool) {
@@ -831,11 +839,17 @@ impl State {
             pads = pads.map(|p| p.map(|_| PadState::default()));
             keys.clear();
         }
-        if !blocked && AUTO_CONFIRM_A.load(Ordering::Relaxed) {
-            // Slot 0 only, for the short hold. This is merged into the
-            // title's GameInput readings: no SendInput, no mouse capture and
-            // no focus change, so it cannot disturb work in other windows.
-            pads[0] = Some(PadState { buttons: A, ..Default::default() });
+        if !blocked && AUTO_CONFIRM_ACTIVE.load(Ordering::Relaxed) {
+            // Slot 0 stays present for the whole helper window, so a real
+            // controller disconnecting does not make a pad appear and vanish
+            // on every press. Add A to the pad already there instead of
+            // replacing it: a real pad's sticks, triggers and other buttons
+            // keep working throughout the hold.
+            let mut pad = pads[0].unwrap_or_default();
+            if AUTO_CONFIRM_A.load(Ordering::Relaxed) {
+                pad.buttons |= A;
+            }
+            pads[0] = Some(pad);
         }
         let any_pad = pads.iter().any(Option::is_some);
         let mapped = !blocked && maps_keys();
