@@ -68,6 +68,26 @@ Repos consulted: `larpcity-larp` (upstream), `ReVIctory` (working dynamic-prompt
   from=0 to=2 after=2`. Zero dropped draws, no prompt errors.
 - Scratch worktree `D:\XBOXTrans\auto-prompts` is no longer needed.
 
+## Warnings and ignored errors cleaned up
+
+- SDL3: official `SDL3-3.4.22-win32-x64.zip` downloaded from the libsdl-org/SDL release
+  (archive SHA-256 verified), `SDL3.dll` extracted to `target-autofix\release`. The XInput-only
+  warning is gone; non-Xbox pads (DualSense/DS4, Switch Pro, 8BitDo) can now be read.
+- Three dead-code build warnings removed: unused `cpusample::alone`, test-only
+  `playstation::slots` gated behind `cfg(test)`, RAII `Guard.renamed` marked intentionally unread.
+- Ported upstream Anti-Lag 2 (`3d11933`, `61577a4`, `d341e2c`, cherry-picked as `f5756f0`,
+  `ba6f3af`, `c5ba935`): `LARP_ANTILAG2` / `settings.ini antilag2` / F10 row, driver pacing at
+  the title's game tick, off during frame generation, with status text in all nine locales.
+  This also removes the "unknown key antilag2" warning; the user's `settings.ini` has it `on`.
+- Fixed a pre-existing `cargo test --workspace` failure in `xtask/src/cpu.rs`: a test called a
+  removed `written_to` helper and expected `find()` to accept a directory. Restored the parser
+  and aligned the assertions (`4a59f7d`).
+- Build: zero warnings. Tests: `cargo test --workspace` all green (206 hle-core, 149 formats,
+  62 game, 48 shader, 43 formats-lib, 24 core, 6 xtask, plus the rest).
+- Remaining runtime warnings are benign and intentional: an AMD driver pipeline previously
+  known to crash the compiler, an unordered buffer view left null, and `rpcrt4.dll` refused by
+  host policy. Ignored tests need hardware, external files, or are benchmarks.
+
 ## Known-good state
 
 - Last committed: full dynamic-prompt port above; `target-autofix\release\larp.exe` rebuilt
