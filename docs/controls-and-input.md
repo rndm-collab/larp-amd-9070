@@ -20,16 +20,17 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 | **Camera Look / Aim** | **Mouse Movement** *(or `I` `J` `K` `L`)* | Right Stick |
 | **Shoot / Accelerate (Gas)** | **Left Mouse Button** *(or `X`)* | Right Trigger (`RT`) |
 | **Aim / Brake / Reverse** | **Right Mouse Button** *(or `Z`)* | Left Trigger (`LT`) |
-| **Sprint** | `Left Shift` | `A` |
+| **Jump / climb** | `Space` | `A` |
 | **Confirm / Accept** | `Enter` | `A` |
-| **Jump / Handbrake** | `Space` | `X` |
-| **Reload / Cancel / Back** | `R` / `Backspace` | `B` |
+| **Run / sprint** | `Left Shift` | `L3` |
+| **Crouch / cancel / back** | `Left Ctrl` / `Backspace` | `B` |
+| **Melee / switch weapon** | `Middle Mouse Button` *(or `B`)* | `X` |
+| **Handbrake (while driving)** | `Space` | `A` |
 | **Enter / Exit Vehicle** | `F` | `Y` |
 | **Interact / Context** | `E` | D-Pad Right |
 | **Weapon Wheel** | `Tab` / **Mouse Side Button 4** | Left Bumper (`LB`) |
 | **Take Cover** | `Q` / **Mouse Side Button 5** | Right Bumper (`RB`) |
 | **Cycle Weapons / D-Pad Left-Right** | **Mouse Scroll Wheel** | D-Pad Left / Right |
-| **Crouch / Stealth** | `Left Ctrl` | Left Stick Click (`L3`) |
 | **Look Behind** | `C` / **Middle Mouse Click** | Right Stick Click (`R3`) |
 | **Phone / D-Pad** | `1` `2` `3` `4` *(or Arrow Keys)* | D-Pad Up / Down / Left / Right |
 | **Camera Mode / View** | `V` | View / Select |
@@ -38,8 +39,8 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 | **Larp Performance Overlay** | **`F9`** | — |
 | **Borderless Window Toggle** | **`Alt + Enter`** | — |
 
-### Controls profiles
-`F10` → Controls starts with a **Controls profile** row. **Modern PC (default)** is the built-in layout above (the ini names follow Xbox buttons: `sprint` is A, `jump` is X, `crouch` is L3). **Classic PC** maps traditional PC action-game keys onto the title's Default pad scheme so the in-game *effects* match: `Shift` runs (L3, not A), `Space` jumps (A, not X), `Ctrl` crouches (B, not L3), `F`/`E` interact or enter (Y), `Q` takes cover (RB), `Tab` is the loadout (LB), `C` looks behind (R3), `Caps Lock` is Focus, `Mouse3`/`B` melee (X), `V`/`M` the map (View), `T` the phone, and — in a vehicle — `G` horn (L3), `Q` radio / vehicle menu (D-pad Left), `H` headlights (B), `Space` handbrake (A). Picking a preset replaces every binding (sensitivity and the other options stay); changing even one binding turns the profile into **Custom**. It is saved as `profile = modern|classic|custom` in `controls.ini`; a file without that line is Modern PC when it binds nothing, Classic PC when it holds exactly that layout, and Custom otherwise, so existing files keep working unchanged. This Classic PC mapping is for the title's **Default** control scheme (not Classic).
+### Editing bindings in F10
+`F10` → Controls lists each in-game **action** as its own row (`Jump / climb`, `Run / sprint`, `Crouch / cancel`, `Melee / switch weapon`, …), with its current key or mouse button and the Xbox button it emits. Select a row and press `A`/`Enter`, then the new key or Mouse3/4/5; `Esc` cancels and `Delete` clears. The change applies immediately and is saved to `controls.ini`. Key-cap prompts update on the next start. The **Reset mouse & keyboard** row restores every binding to the defaults above. Gamepad input is unaffected: the title keeps its stock Xbox control scheme.
 
 ### Optional Vehicle Controls (off by default)
 - **Keyboard driving** (`keyboard_driving = 1` in `controls.ini`, or `LARP_KEYBOARD_DRIVING=1`): in the driver's seat (not aircraft), `W` / `S` are gas / brake, `Shift` / `Ctrl` lean, and the right / left mouse buttons are `LB` / `RB`.
