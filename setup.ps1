@@ -1,7 +1,6 @@
 # setup.ps1 - prepare this build with a graphical picker for the game EXE.
 # Optional parameters make it scriptable: -GameExe, -Separate y/n, -CopyData y/n, -Mode 1/2,
-# and for Mode 1 the verified release: -ReleaseRepo owner/repo [-ReleaseTag tag],
-# -BuildVersion 1.2.0 (the larp-amd-9070-<version> asset name), or -PrebuiltUrl url.
+# and for Mode 1 the verified release: -ReleaseRepo owner/repo [-ReleaseTag tag] or -PrebuiltUrl url.
 param(
     [string]$GameExe = '',
     [string]$Separate = '',
@@ -10,7 +9,6 @@ param(
     [int]$Mode = 0,
     [string]$ReleaseRepo = '',
     [string]$ReleaseTag = '',
-    [string]$BuildVersion = '',
     [string]$PrebuiltUrl = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -117,12 +115,7 @@ try {
         }
         Copy-Item $built (Join-Path $bin 'larp.exe') -Force
     } else {
-        Write-Host 'The prebuilt larp.exe will be downloaded from the GitHub release'
-        if (-not (Test-Path -LiteralPath $shaders)) {
-            $prebuiltShaders = Join-Path $root 'runtime\shader-replace'
-            if (-not (Test-Path -LiteralPath $prebuiltShaders)) { throw "runtime\shader-replace is missing from this copy" }
-            Copy-Item $prebuiltShaders $shaders -Recurse -Force
-        }
+        Write-Host 'The prebuilt larp.exe and its compiled shaders will be downloaded from the GitHub release'
     }
 
     Write-Host 'Fetching D3D12, FSR, SDL3 and the verified larp.exe from their official releases'
@@ -131,38 +124,29 @@ try {
         if (-not $ReleaseRepo) { $ReleaseRepo = $env:LARP_RELEASE_REPO }
         if (-not $ReleaseRepo) { $ReleaseRepo = 'rndm-collab/larp-amd-9070' }
         if (-not $ReleaseTag) { $ReleaseTag = $env:LARP_RELEASE_TAG }
-        if (-not $BuildVersion) { $BuildVersion = $env:LARP_BUILD_VERSION }
-        if (-not $BuildVersion) { $BuildVersion = '1.2.0' }
         if (-not $PrebuiltUrl) { $PrebuiltUrl = $env:LARP_PREBUILT_URL }
         if (-not $ReleaseTag) { $ReleaseTag = 'latest' }
-        if ($BuildVersion -notmatch '^[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$') {
-            throw "Invalid LARP_BUILD_VERSION: $BuildVersion"
-        }
-        $buildName = "larp-amd-9070-$BuildVersion"
 
         if ($PrebuiltUrl) {
             $rtArgs['PrebuiltUrl'] = $PrebuiltUrl
             if ($PrebuiltUrl -match '^https://github\.com/([^/]+)/([^/]+)/') {
                 $rtArgs['VerifyRepo'] = ('{0}/{1}' -f $Matches[1], $Matches[2])
             }
-            $assetName = [IO.Path]::GetFileName($PrebuiltUrl)
-            $rtArgs['AssetName'] = $assetName
-            $sumsName = $assetName -replace '\.exe$', '-SHA256SUMS.txt'
             $base = $PrebuiltUrl -replace '/download/[^/]+$', ''
             if ($base -eq $PrebuiltUrl) {
-                throw 'PrebuiltUrl must be a GitHub release asset URL (.../releases/<tag>/download/<name>.exe) so its checksums can be checked, or use -ReleaseRepo.'
+                throw 'PrebuiltUrl must be a GitHub release asset URL (.../releases/<tag>/download/larp.exe) so SHA256SUMS.txt can be checked, or use -ReleaseRepo.'
             }
-            $rtArgs['ChecksumsUrl'] = "$base/download/$sumsName"
+            $rtArgs['ChecksumsUrl'] = "$base/download/SHA256SUMS.txt"
+            $rtArgs['ShadersUrl'] = "$base/download/shader-replace.zip"
             Write-Host "Verified release asset: $PrebuiltUrl"
         } elseif ($ReleaseRepo) {
-            $assetName = "$buildName.exe"
-            $rtArgs['PrebuiltUrl'] = "https://github.com/$ReleaseRepo/releases/$ReleaseTag/download/$assetName"
-            $rtArgs['ChecksumsUrl'] = "https://github.com/$ReleaseRepo/releases/$ReleaseTag/download/$buildName-SHA256SUMS.txt"
-            $rtArgs['AssetName'] = $assetName
+            $rtArgs['PrebuiltUrl'] = "https://github.com/$ReleaseRepo/releases/$ReleaseTag/download/larp.exe"
+            $rtArgs['ChecksumsUrl'] = "https://github.com/$ReleaseRepo/releases/$ReleaseTag/download/SHA256SUMS.txt"
+            $rtArgs['ShadersUrl'] = "https://github.com/$ReleaseRepo/releases/$ReleaseTag/download/shader-replace.zip"
             $rtArgs['VerifyRepo'] = $ReleaseRepo
-            Write-Host "Verified release: $ReleaseRepo ($ReleaseTag), build $buildName"
+            Write-Host "Verified release: $ReleaseRepo ($ReleaseTag)"
         } else {
-            throw 'Mode 1 needs a verified release: pass -ReleaseRepo owner/repo [-ReleaseTag tag] [-BuildVersion 1.2.0] or -PrebuiltUrl <url>, or set LARP_RELEASE_REPO / LARP_PREBUILT_URL / LARP_BUILD_VERSION. Use -Mode 2 to build from source.'
+            throw 'Mode 1 needs a verified release: pass -ReleaseRepo owner/repo [-ReleaseTag tag] or -PrebuiltUrl <url>, or set LARP_RELEASE_REPO / LARP_PREBUILT_URL. Use -Mode 2 to build from source.'
         }
     }
     & (Join-Path $root 'get-runtime.ps1') @rtArgs

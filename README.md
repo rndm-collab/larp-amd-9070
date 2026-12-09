@@ -188,28 +188,29 @@ gh workflow run verified-build.yml -R rndm-collab/larp-amd-9070 --ref <tag> -f v
 ```
 
 It checks out one commit, builds with the pinned toolchain and the committed
-`Cargo.lock`, and signs a **SLSA build-provenance attestation** for
-`larp-amd-9070-<version>.exe`. The artifact and release bundle also contain the
-compiled replacement shaders (the layer needs them at startup),
-`BUILD_INFO.txt` and `SHA256SUMS.txt`, all named with the same version prefix.
-Selecting a tag as the ref attaches them to that release.
+`Cargo.lock`, and signs a **SLSA build-provenance attestation** for `larp.exe`.
+The artifact name and `BUILD_INFO.txt` carry `larp-amd-9070-<version>`; the
+release assets keep stable names (`larp.exe`, `BUILD_INFO.txt`,
+`SHA256SUMS.txt`, `shader-replace.zip`). Selecting a tag as the ref attaches
+them to that release. The compiled replacement shaders are included because
+the layer needs them at startup.
 
 Verify a downloaded exe really came from this repository's source:
 
 ```sh
-gh attestation verify larp-amd-9070-1.2.0.exe -R rndm-collab/larp-amd-9070
+gh attestation verify larp.exe -R rndm-collab/larp-amd-9070
 ```
 
 The output names the source commit and the workflow that built it. Check those
 against `BUILD_INFO.txt`, and compare the SHA-256 with the file you downloaded.
 
 `setup.ps1` / `setup.cmd` use that same release in their prebuilt mode. They
-default to `rndm-collab/larp-amd-9070` at `latest`, version `1.2.0`; override
-with `LARP_RELEASE_REPO`, `LARP_RELEASE_TAG`, `LARP_BUILD_VERSION`, or
-`-ReleaseRepo` / `-BuildVersion` / `-PrebuiltUrl`. They fetch the versioned exe
-and its `SHA256SUMS.txt`, check the SHA-256 before keeping the exe, and run
-`gh attestation verify` when GitHub CLI is installed. Mode 2 builds from source
-and needs none of this.
+default to `rndm-collab/larp-amd-9070` at `latest`; override with
+`LARP_RELEASE_REPO` / `LARP_RELEASE_TAG` or `-ReleaseRepo` / `-PrebuiltUrl`.
+They fetch `larp.exe`, `SHA256SUMS.txt` and `shader-replace.zip`, check each
+SHA-256 before keeping it, extract the compiled shaders into `bin\shader-replace`
+(the layer needs them at startup), and run `gh attestation verify` when GitHub
+CLI is installed. Mode 2 builds from source and needs none of this.
 
 See **[CONTRIBUTING.md](CONTRIBUTING.md)** for PR rules, CI checks, and how to join our triage/reviewer team.
 

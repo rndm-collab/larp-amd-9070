@@ -6,7 +6,7 @@ param(
     [string]$PrebuiltUrl = '',
     [string]$PrebuiltHash = '',          # optional; when empty, verify from ChecksumsUrl
     [string]$ChecksumsUrl = '',          # SHA256SUMS.txt from the same verified release
-    [string]$AssetName = 'larp.exe',     # exe name inside that checksums file
+    [string]$ShadersUrl = '',            # shader-replace.zip from that release
     [string]$VerifyRepo = ''             # owner/repo for the signed-provenance check
 )
 $ErrorActionPreference = 'Stop'
@@ -122,21 +122,22 @@ if (Test-Path -LiteralPath $sdl) {
 if ($PrebuiltUrl) {
     $exe = Join-Path $OutDir 'larp.exe'
     $expected = $PrebuiltHash
+    $sums = ''
+    $sumLines = @()
 
     if (-not $expected) {
         if (-not $ChecksumsUrl) { throw 'No PrebuiltHash and no ChecksumsUrl: the prebuilt exe cannot be verified' }
         $sums = Join-Path $env:TEMP 'larp-verified-SHA256SUMS.txt'
         Write-Host "  SHA256SUMS.txt from $ChecksumsUrl"
         Get-File $ChecksumsUrl $sums
-        $pattern = '^\s*([0-9a-fA-F]{64})\s+\*?\s*(?:dist/)?' + [regex]::Escape($AssetName) + '\s*$'
-        foreach ($line in [IO.File]::ReadLines($sums)) {
-            if ($line -match $pattern) {
+        $sumLines = @([IO.File]::ReadLines($sums))
+        foreach ($line in $sumLines) {
+            if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?\s*(?:dist/)?larp\.exe\s*$') {
                 $expected = $Matches[1].ToLowerInvariant()
                 break
             }
         }
-        Remove-Item $sums -Force -ErrorAction SilentlyContinue
-        if (-not $expected) { throw "SHA256SUMS.txt has no $AssetName entry: $ChecksumsUrl" }
+        if (-not $expected) { throw "SHA256SUMS.txt has no larp.exe entry: $ChecksumsUrl" }
     }
 
     if ((Test-Path -LiteralPath $exe) -and (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() -eq $expected) {
@@ -169,6 +170,35 @@ if ($PrebuiltUrl) {
             Write-Host '    gh not installed: signed provenance not checked (SHA-256 matched)'
         }
     }
+
+    # larp run refuses to start without the compiled replacement shaders. The
+    # release carries them as a zip; a fresh checkout has no local copy.
+    $shaderDir = Join-Path $OutDir 'shader-replace'
+    if (-not (Test-Path -LiteralPath $shaderDir)) {
+        if (-not $ShadersUrl) { throw 'shader-replace is missing and no ShadersUrl was given; larp cannot start without it' }
+        $shaderHash = ''
+        foreach ($line in $sumLines) {
+            if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?\s*(?:dist/)?shader-replace\.zip\s*$') {
+                $shaderHash = $Matches[1].ToLowerInvariant()
+                break
+            }
+        }
+        if (-not $shaderHash) { throw "SHA256SUMS.txt has no shader-replace.zip entry: $ChecksumsUrl" }
+        $zip = Join-Path $env:TEMP 'larp-verified-shaders.zip'
+        Write-Host "  shader-replace.zip from $ShadersUrl"
+        Get-File $ShadersUrl $zip $shaderHash
+        New-Item -ItemType Directory -Force -Path $shaderDir | Out-Null
+        $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+        try {
+            [IO.Compression.ZipFileExtensions]::ExtractToDirectory($archive, $shaderDir)
+        } finally {
+            $archive.Dispose()
+        }
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+        Write-Host ('    shaders extracted: {0} files' -f (Get-ChildItem -LiteralPath $shaderDir -Recurse -File).Count)
+    }
+
+    if ($sums) { Remove-Item -LiteralPath $sums -Force -ErrorAction SilentlyContinue }
 }
 
 Write-Host ''
