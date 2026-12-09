@@ -2,7 +2,7 @@ name: Verified Build
 
 # Manual only: ordinary pushes and tags never consume runner minutes. Run from
 # the Actions tab, or:
-#   gh workflow run verified-build.yml -R rndm-collab/larp-amd-9070 --ref <tag> -f version=1.0.1
+#   gh workflow run verified-build.yml -R rndm-collab/larp-amd-9070 --ref <tag> -f version=1.0.2
 # Selecting a tag as the ref attaches the assets to that release.
 # The version names the artifact and BUILD_INFO; release assets keep their
 # stable names so setup.ps1 / setup.cmd can download them.
@@ -17,10 +17,10 @@ on:
         required: false
         type: string
       version:
-        description: 'Build version, used in the artifact name (default 1.0.1)'
+        description: 'Build version, used in the artifact name (default 1.0.2)'
         required: true
         type: string
-        default: '1.0.1'
+        default: '1.0.2'
 
 concurrency:
   group: verified-build-${{ github.event.inputs.ref || github.ref }}-${{ github.event.inputs.version }}
@@ -40,7 +40,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       RUST_BACKTRACE: 1
-      BUILD_NAME: larp-amd-9070-${{ github.event.inputs.version || '1.0.1' }}
+      BUILD_NAME: larp-amd-9070-${{ github.event.inputs.version || '1.0.2' }}
     steps:
       - name: Check out the exact revision
         uses: actions/checkout@v4
