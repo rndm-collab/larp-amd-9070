@@ -7,7 +7,7 @@ name: Verified Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, verified-build]
     tags: ['v*']
   release:
     types: [published]

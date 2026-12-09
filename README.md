@@ -178,7 +178,7 @@ cargo build --release -p larp --locked
 
 ### Verified builds — prove which source produced an exe
 
-Every push to `main`, every `v*` tag, and every published release of the share
+Every push to `main` or `verified-build`, every `v*` tag, and every published release of the share
 repository, [`rndm-collab/larp-amd-9070`](https://github.com/rndm-collab/larp-amd-9070),
 runs [`.github/workflows/verified-build.yml`](.github/workflows/verified-build.yml).
 It checks out one commit, builds with the pinned toolchain and the committed
