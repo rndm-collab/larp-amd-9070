@@ -21,11 +21,11 @@ set /p "SEPARATE=Keep this build's saves/shaders separate from other larp builds
 if /i "%SEPARATE%"=="n" set "SEPARATE=0"
 if /i "%SEPARATE%"=="no" set "SEPARATE=0"
 if "%SEPARATE%"=="0" (
-  set "CACHE_DIR=%LOCALAPPDATA%\larp\cache-experimental"
-  set "DATA_DIR=%LOCALAPPDATA%\larp\data-experimental"
+  set "CACHE_DIR=%LOCALAPPDATA%\larp\cache"
+  set "DATA_DIR=%LOCALAPPDATA%\larp\data"
 ) else (
-  set "CACHE_DIR=%LOCALAPPDATA%\larp-120-amd\cache-experimental"
-  set "DATA_DIR=%LOCALAPPDATA%\larp-120-amd\data-experimental"
+  set "CACHE_DIR=%LOCALAPPDATA%\larp-amd-9070\cache"
+  set "DATA_DIR=%LOCALAPPDATA%\larp-amd-9070\data"
 )
 echo Data:  %DATA_DIR%
 echo Cache: %CACHE_DIR%
@@ -38,9 +38,9 @@ set /p "COPYDATA=Copy only saves from the shared larp folder? [Y/n]: "
 if /i "%COPYDATA%"=="n" set "COPYDATA=0"
 if /i "%COPYDATA%"=="no" set "COPYDATA=0"
 if "%COPYDATA%"=="0" goto :copy_done
-if exist "%LOCALAPPDATA%\larp\data-experimental\7952987A\saves\" (
+if exist "%LOCALAPPDATA%\larp\data\7952987A\saves\" (
   echo Copying saves from the shared larp folder
-  xcopy /e /i /y /q "%LOCALAPPDATA%\larp\data-experimental\7952987A\saves\*" "%DATA_DIR%\7952987A\saves\" >nul
+  xcopy /e /i /y /q "%LOCALAPPDATA%\larp\data\7952987A\saves\*" "%DATA_DIR%\7952987A\saves\" >nul
 )
 :copy_done
 echo.
@@ -136,17 +136,6 @@ echo Writing Play.cmd
   echo(set "LARP_FSR_PATH=%%~dp0bin\fsr"
   echo(set "LARP_CACHE_DIR=%CACHE_DIR%"
   echo(set "LARP_DATA_DIR=%DATA_DIR%"
-  echo(set "LARP_CONTROLS=auto"
-  echo(set "LARP_PROMPTS=auto"
-  echo(set "LARP_FRAME_RATE=60"
-  echo(set "LARP_FRAME_GENERATOR=fsr"
-  echo(set "LARP_REFLEX=off"
-  echo(set "LARP_ANTILAG2=1"
-  echo(set "LARP_MOUSE_CAMERA=direct"
-  echo(set "LARP_MOUSE_SMOOTHING=0.40"
-  echo(set "LARP_AUTO_CONFIRM=0"
-  echo(set "LARP_COPY_MEMO=0"
-  echo(set "LARP_TEXTURE_AT_CACHE=1"
   echo("%%~dp0bin\larp.exe" run "%%LARP_GAME_DIR%%\game_scarlett_master.exe" --console series-x --execute
   echo(exit /b %%errorlevel%%
 )

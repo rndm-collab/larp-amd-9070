@@ -1,28 +1,25 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿# PLAY.ps1 - launch the installed build with only the paths set.
+# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File .\PLAY.ps1
+# Set LARP_GAME_DIR (or keep the game folder beside this one) to change the title.
+# Frame rate, resolution, upscaler, frame generation, Reflex, Anti-Lag, mouse,
+# licences and switch defaults are intentionally left to the user.
+
+$ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$gameDir = 'D:\XBOXTrans\dump'
-$base = Join-Path $env:LOCALAPPDATA 'larp-120-amd'
+$gameDir = $env:LARP_GAME_DIR
+if (-not $gameDir) { $gameDir = Join-Path (Split-Path -Parent $root) 'dump' }
+$base = Join-Path $env:LOCALAPPDATA 'larp-amd-9070'
+
 $env:LARP_GAME_DIR = $gameDir
 $env:LARP_SHADER_REPLACE = Join-Path $root 'bin\shader-replace'
 $env:LARP_FSR_PATH = Join-Path $root 'bin\fsr'
-$env:LARP_CACHE_DIR = Join-Path $base 'cache-experimental'
-$env:LARP_DATA_DIR = Join-Path $base 'data-experimental'
-$env:LARP_CONTROLS = 'auto'
-$env:LARP_PROMPTS = 'auto'
-$env:LARP_RESOLUTION = '2560x1440'
-$env:LARP_DISPLAY_MODE = 'borderless'
-$env:LARP_FRAME_RATE = '60'
-$env:LARP_FRAME_GENERATOR = 'fsr'
-$env:LARP_REFLEX = 'off'
-$env:LARP_ANTILAG2 = '1'
-$env:LARP_MOUSE_CAMERA = 'direct'
-$env:LARP_MOUSE_SMOOTHING = '0.40'
-$env:LARP_AUTO_CONFIRM = '0'
-$env:LARP_COPY_MEMO = '0'
-$env:LARP_OWNED = '9PN4LLBR8RCH,9PLVSSH8849X'
-$env:LARP_TEXTURE_AT_CACHE = '1'
-$env:LARP_DSTORAGE_READERS = '1'
+$env:LARP_CACHE_DIR = Join-Path $base 'cache'
+$env:LARP_DATA_DIR = Join-Path $base 'data'
+
 $exe = Join-Path $root 'bin\larp.exe'
-$game = Join-Path $env:LARP_GAME_DIR 'game_scarlett_master.exe'
+$game = Join-Path $gameDir 'game_scarlett_master.exe'
+if (-not (Test-Path -LiteralPath $exe)) { throw "Build first or run setup: $exe" }
+if (-not (Test-Path -LiteralPath $game)) { throw "Game executable not found: $game" }
+
 & $exe run $game --console series-x --execute
 exit $LASTEXITCODE

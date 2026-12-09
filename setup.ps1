@@ -56,9 +56,9 @@ try {
     } else {
         $useSeparate = $Separate -notmatch '^(n|no|0|false)$'
     }
-    $base = if ($useSeparate) { Join-Path $env:LOCALAPPDATA 'larp-120-amd' } else { Join-Path $env:LOCALAPPDATA 'larp' }
-    $cacheDir = Join-Path $base 'cache-experimental'
-    $dataDir = Join-Path $base 'data-experimental'
+    $base = if ($useSeparate) { Join-Path $env:LOCALAPPDATA 'larp-amd-9070' } else { Join-Path $env:LOCALAPPDATA 'larp' }
+    $cacheDir = Join-Path $base 'cache'
+    $dataDir = Join-Path $base 'data'
     Write-Host "Data:  $dataDir"
     Write-Host "Cache: $cacheDir"
     Write-Host ''
@@ -72,7 +72,7 @@ try {
             $doCopy = $CopyData -notmatch '^(n|no|0|false)$'
         }
         if ($doCopy) {
-            $oldSaves = Join-Path $env:LOCALAPPDATA 'larp\data-experimental\7952987A\saves'
+            $oldSaves = Join-Path $env:LOCALAPPDATA 'larp\data\7952987A\saves'
             $newSaves = Join-Path $dataDir '7952987A\saves'
             if (Test-Path -LiteralPath $oldSaves) {
                 New-Item -ItemType Directory -Force -Path $newSaves | Out-Null
@@ -159,19 +159,6 @@ set "LARP_SHADER_REPLACE=%~dp0bin\shader-replace"
 set "LARP_FSR_PATH=%~dp0bin\fsr"
 set "LARP_CACHE_DIR=$cacheDir"
 set "LARP_DATA_DIR=$dataDir"
-set "LARP_CONTROLS=auto"
-set "LARP_PROMPTS=auto"
-set "LARP_FRAME_RATE=60"
-set "LARP_FRAME_GENERATOR=fsr"
-set "LARP_REFLEX=off"
-set "LARP_ANTILAG2=1"
-set "LARP_MOUSE_CAMERA=direct"
-set "LARP_MOUSE_SMOOTHING=0.40"
-set "LARP_AUTO_CONFIRM=0"
-set "LARP_COPY_MEMO=0"
-set "LARP_OWNED=9PN4LLBR8RCH,9PLVSSH8849X"
-set "LARP_TEXTURE_AT_CACHE=1"
-set "LARP_DSTORAGE_READERS=1"
 "%~dp0bin\larp.exe" run "%LARP_GAME_DIR%\game_scarlett_master.exe" --console series-x --execute
 exit /b %errorlevel%
 "@
