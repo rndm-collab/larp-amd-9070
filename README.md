@@ -24,7 +24,8 @@ or publisher.
   key-cap button prompts, SDL3 gamepad support, and an F10 controls editor.
 - **AMD Anti-Lag 2** and DirectStorage per-worker file handles. The latter is an
   opt-in switch, `LARP_DSTORAGE_READERS`: same-route A/B showed no average FPS
-  gain but better worst frames / 1% lows (see [RESEARCH.md](RESEARCH.md)).
+  gain but better worst frames / 1% lows (details are in local research notes,
+  not published with this repository).
 - **`LARP_OWNED`** durable-licence allowlist, also opt-in and unset by default.
 - **Neutral launchers** — `PLAY.ps1` and the generated `Play.cmd` set paths only.
   Frame rate, resolution, upscaler, frame generation, Reflex, Anti-Lag, input,
@@ -130,8 +131,8 @@ A failed check means the binary is not this build — do not run it.
   repository. Older upstream error-code notes are in
   [`docs/troubleshooting-and-crashes.md`](docs/troubleshooting-and-crashes.md).
 
-The research log, including the ported changes, A/B measurements and decisions,
-is in [`RESEARCH.md`](RESEARCH.md).
+The porting research, A/B measurements and decisions are kept as local notes
+and are not part of this published repository.
 
 ## Credits, Contributors & License
 
