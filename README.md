@@ -1,8 +1,8 @@
 # Modified Fork Based on CNF / larp 1.2
 
-[![CI](https://github.com/gamingwithhomie/larp/actions/workflows/ci.yml/badge.svg)](https://github.com/gamingwithhomie/larp/actions/workflows/ci.yml)
-[![Verified Build](https://github.com/gamingwithhomie/larp/actions/workflows/verified-build.yml/badge.svg)](https://github.com/gamingwithhomie/larp/actions/workflows/verified-build.yml)
-[![Latest Release](https://img.shields.io/github/v/release/gamingwithhomie/larp?label=latest%20stable)](https://github.com/gamingwithhomie/larp/releases/latest)
+[![CI](https://github.com/rndm-collab/larp-amd-9070/actions/workflows/ci.yml/badge.svg)](https://github.com/rndm-collab/larp-amd-9070/actions/workflows/ci.yml)
+[![Verified Build](https://github.com/rndm-collab/larp-amd-9070/actions/workflows/verified-build.yml/badge.svg)](https://github.com/rndm-collab/larp-amd-9070/actions/workflows/verified-build.yml)
+[![Latest Release](https://img.shields.io/github/v/release/rndm-collab/larp-amd-9070?label=latest%20stable)](https://github.com/rndm-collab/larp-amd-9070/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 A modified version of [VIctory](https://github.com/Marvisak/VIctory), a
@@ -178,8 +178,9 @@ cargo build --release -p larp --locked
 
 ### Verified builds — prove which source produced an exe
 
-Every push to `main`, every `v*` tag, and every published release runs
-[`.github/workflows/verified-build.yml`](.github/workflows/verified-build.yml).
+Every push to `main`, every `v*` tag, and every published release of the share
+repository, [`rndm-collab/larp-amd-9070`](https://github.com/rndm-collab/larp-amd-9070),
+runs [`.github/workflows/verified-build.yml`](.github/workflows/verified-build.yml).
 It checks out one commit, builds with the pinned toolchain and the committed
 `Cargo.lock`, and signs a **SLSA build-provenance attestation** for `larp.exe`.
 The artifact and release bundle also contain the compiled replacement shaders,
@@ -188,7 +189,7 @@ The artifact and release bundle also contain the compiled replacement shaders,
 Verify a downloaded exe really came from this repository's source:
 
 ```sh
-gh attestation verify larp.exe -R gamingwithhomie/larp
+gh attestation verify larp.exe -R rndm-collab/larp-amd-9070
 ```
 
 The output names the source commit and the workflow that built it. Check those
@@ -196,12 +197,14 @@ against `BUILD_INFO.txt`, and compare the SHA-256 with the file you downloaded.
 The workflow can also be run by hand from the Actions tab with any commit,
 branch or tag.
 
-`setup.ps1` / `setup.cmd` use that same release in their prebuilt mode: set
-`LARP_RELEASE_REPO=owner/repo` (optionally `LARP_RELEASE_TAG=<tag>`, default
-`latest`), or pass `-ReleaseRepo owner/repo` / `-PrebuiltUrl <url>`. They fetch
-`larp.exe` and `SHA256SUMS.txt` from it, check the SHA-256 before keeping the
-exe, and run `gh attestation verify` when GitHub CLI is installed. No verified
-release yet? Choose Mode 2 to build from source instead.
+`setup.ps1` / `setup.cmd` use that same release in their prebuilt mode. They
+default to `rndm-collab/larp-amd-9070` at `latest`; override with
+`LARP_RELEASE_REPO=owner/repo` / `LARP_RELEASE_TAG=<tag>` or
+`-ReleaseRepo owner/repo` / `-PrebuiltUrl <url>`. They fetch `larp.exe` and
+`SHA256SUMS.txt` from it, check the SHA-256 before keeping the exe, and run
+`gh attestation verify` when GitHub CLI is installed. The current `v1.0.0`
+asset has no `SHA256SUMS.txt`, so Mode 2 (build from source) is the working
+choice until the verified workflow publishes a new release.
 
 See **[CONTRIBUTING.md](CONTRIBUTING.md)** for PR rules, CI checks, and how to join our triage/reviewer team.
 

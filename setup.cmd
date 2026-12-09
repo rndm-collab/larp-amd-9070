@@ -107,10 +107,11 @@ echo Fetching D3D12, FSR, SDL3 and the verified larp.exe from their official rel
 set "PREBUILT="
 if "%SOURCEBUILD%"=="1" goto :runtime_fetch
 if not "%LARP_PREBUILT_URL%"=="" goto :prebuilt_url
-if "%LARP_RELEASE_REPO%"=="" goto :no_release
+set "REL_REPO=%LARP_RELEASE_REPO%"
+if "%REL_REPO%"=="" set "REL_REPO=rndm-collab/larp-amd-9070"
 set "REL_TAG=%LARP_RELEASE_TAG%"
 if "%REL_TAG%"=="" set "REL_TAG=latest"
-set "PREBUILT=-PrebuiltUrl https://github.com/%LARP_RELEASE_REPO%/releases/%REL_TAG%/download/larp.exe -ChecksumsUrl https://github.com/%LARP_RELEASE_REPO%/releases/%REL_TAG%/download/SHA256SUMS.txt -VerifyRepo %LARP_RELEASE_REPO%"
+set "PREBUILT=-PrebuiltUrl https://github.com/%REL_REPO%/releases/%REL_TAG%/download/larp.exe -ChecksumsUrl https://github.com/%REL_REPO%/releases/%REL_TAG%/download/SHA256SUMS.txt -VerifyRepo %REL_REPO%"
 goto :runtime_fetch
 :prebuilt_url
 set "PREBUILT=-PrebuiltUrl %LARP_PREBUILT_URL% -ChecksumsUrl %LARP_PREBUILT_URL:larp.exe=SHA256SUMS.txt%"

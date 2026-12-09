@@ -127,6 +127,7 @@ try {
     $rtArgs = @{ OutDir = $bin }
     if ($Mode -eq 1) {
         if (-not $ReleaseRepo) { $ReleaseRepo = $env:LARP_RELEASE_REPO }
+        if (-not $ReleaseRepo) { $ReleaseRepo = 'rndm-collab/larp-amd-9070' }
         if (-not $ReleaseTag) { $ReleaseTag = $env:LARP_RELEASE_TAG }
         if (-not $PrebuiltUrl) { $PrebuiltUrl = $env:LARP_PREBUILT_URL }
         if (-not $ReleaseTag) { $ReleaseTag = 'latest' }

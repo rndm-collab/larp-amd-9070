@@ -3,7 +3,7 @@ name: Verified Build
 # Builds larp.exe from the exact commit in this repository, with the pinned
 # toolchain and the committed Cargo.lock, then signs a SLSA build-provenance
 # attestation for the exe. Download the exe and check where it came from with:
-#   gh attestation verify larp.exe -R gamingwithhomie/larp
+#   gh attestation verify larp.exe -R rndm-collab/larp-amd-9070
 
 on:
   push:
