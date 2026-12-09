@@ -95,7 +95,14 @@ try {
     $d3d = Join-Path $bin 'D3D12'
     $shaders = Join-Path $bin 'shader-replace'
     New-Item -ItemType Directory -Force -Path $bin, $d3d | Out-Null
-    Copy-Item (Join-Path $root 'runtime\controls.ini') (Join-Path $bin 'controls.ini') -Force
+    # A fresh clone has no runtime\ folder (it is local-only). The tracked
+    # example gives a working default; never overwrite a user's own file.
+    $controls = Join-Path $root 'runtime\controls.ini'
+    if (-not (Test-Path -LiteralPath $controls)) { $controls = Join-Path $root 'docs\controls.example.ini' }
+    $controlsTarget = Join-Path $bin 'controls.ini'
+    if ((Test-Path -LiteralPath $controls) -and -not (Test-Path -LiteralPath $controlsTarget)) {
+        Copy-Item -LiteralPath $controls -Destination $controlsTarget
+    }
 
     if ($Mode -eq 2) {
         if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {

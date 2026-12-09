@@ -63,7 +63,10 @@ echo.
 echo Preparing bin\
 if not exist "bin" mkdir bin
 if not exist "bin\D3D12" mkdir "bin\D3D12"
-copy /y "runtime\controls.ini" "bin\controls.ini" >nul
+rem A fresh clone has no runtime\ folder; use the tracked example as a default.
+set "CONTROLS=runtime\controls.ini"
+if not exist "%CONTROLS%" set "CONTROLS=docs\controls.example.ini"
+if not exist "bin\controls.ini" if exist "%CONTROLS%" copy /y "%CONTROLS%" "bin\controls.ini" >nul
 if "%SOURCEBUILD%"=="1" (
   where cargo >nul 2>&1
   if errorlevel 1 (
