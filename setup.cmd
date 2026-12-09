@@ -103,22 +103,29 @@ if "%SOURCEBUILD%"=="1" (
   )
 )
 
-echo Fetching D3D12, FSR, SDL3 and the verified larp.exe from their official releases
+echo Fetching D3D12, FSR, SDL3 and the verified build from their official releases
 set "PREBUILT="
 if "%SOURCEBUILD%"=="1" goto :runtime_fetch
+set "BUILD_VER=%LARP_BUILD_VERSION%"
+if "%BUILD_VER%"=="" set "BUILD_VER=1.2.0"
+set "BUILD_NAME=larp-amd-9070-%BUILD_VER%"
 if not "%LARP_PREBUILT_URL%"=="" goto :prebuilt_url
 set "REL_REPO=%LARP_RELEASE_REPO%"
 if "%REL_REPO%"=="" set "REL_REPO=rndm-collab/larp-amd-9070"
 set "REL_TAG=%LARP_RELEASE_TAG%"
 if "%REL_TAG%"=="" set "REL_TAG=latest"
-set "PREBUILT=-PrebuiltUrl https://github.com/%REL_REPO%/releases/%REL_TAG%/download/larp.exe -ChecksumsUrl https://github.com/%REL_REPO%/releases/%REL_TAG%/download/SHA256SUMS.txt -VerifyRepo %REL_REPO%"
+set "PREBUILT=-PrebuiltUrl https://github.com/%REL_REPO%/releases/%REL_TAG%/download/%BUILD_NAME%.exe -ChecksumsUrl https://github.com/%REL_REPO%/releases/%REL_TAG%/download/%BUILD_NAME%-SHA256SUMS.txt -AssetName %BUILD_NAME%.exe -VerifyRepo %REL_REPO%"
 goto :runtime_fetch
 :prebuilt_url
-set "PREBUILT=-PrebuiltUrl %LARP_PREBUILT_URL% -ChecksumsUrl %LARP_PREBUILT_URL:larp.exe=SHA256SUMS.txt%"
+if "%LARP_CHECKSUMS_URL%"=="" (
+  echo ERROR: LARP_PREBUILT_URL also needs LARP_CHECKSUMS_URL pointing at its SHA256SUMS file. 1>&2
+  exit /b 2
+)
+set "PREBUILT=-PrebuiltUrl %LARP_PREBUILT_URL% -ChecksumsUrl %LARP_CHECKSUMS_URL% -AssetName %BUILD_NAME%.exe"
 if not "%LARP_VERIFY_REPO%"=="" set "PREBUILT=%PREBUILT% -VerifyRepo %LARP_VERIFY_REPO%"
 goto :runtime_fetch
 :no_release
-echo ERROR: no verified release configured. Set LARP_RELEASE_REPO=owner/repo (and optional LARP_RELEASE_TAG), or LARP_PREBUILT_URL. 1>&2
+echo ERROR: no verified release configured. Set LARP_RELEASE_REPO=owner/repo (and optional LARP_RELEASE_TAG / LARP_BUILD_VERSION), or LARP_PREBUILT_URL. 1>&2
 exit /b 2
 :runtime_fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0get-runtime.ps1" -OutDir "%~dp0bin" %PREBUILT%

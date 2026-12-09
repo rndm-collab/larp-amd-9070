@@ -178,33 +178,38 @@ cargo build --release -p larp --locked
 
 ### Verified builds — prove which source produced an exe
 
-Every push to `main` or `verified-build`, every `v*` tag, and every published release of the share
-repository, [`rndm-collab/larp-amd-9070`](https://github.com/rndm-collab/larp-amd-9070),
-runs [`.github/workflows/verified-build.yml`](.github/workflows/verified-build.yml).
+[`.github/workflows/verified-build.yml`](.github/workflows/verified-build.yml) is
+**manual only** — it does not run on pushes or tags, so ordinary commits cost no
+runner minutes. Run it from the Actions tab with a version input (default
+`1.2.0`), or:
+
+```sh
+gh workflow run verified-build.yml -R rndm-collab/larp-amd-9070 --ref <tag> -f version=1.2.0
+```
+
 It checks out one commit, builds with the pinned toolchain and the committed
-`Cargo.lock`, and signs a **SLSA build-provenance attestation** for `larp.exe`.
-The artifact and release bundle also contain the compiled replacement shaders,
-`BUILD_INFO.txt` (source commit, toolchain versions, hashes) and `SHA256SUMS.txt`.
+`Cargo.lock`, and signs a **SLSA build-provenance attestation** for
+`larp-amd-9070-<version>.exe`. The artifact and release bundle also contain the
+compiled replacement shaders (the layer needs them at startup),
+`BUILD_INFO.txt` and `SHA256SUMS.txt`, all named with the same version prefix.
+Selecting a tag as the ref attaches them to that release.
 
 Verify a downloaded exe really came from this repository's source:
 
 ```sh
-gh attestation verify larp.exe -R rndm-collab/larp-amd-9070
+gh attestation verify larp-amd-9070-1.2.0.exe -R rndm-collab/larp-amd-9070
 ```
 
 The output names the source commit and the workflow that built it. Check those
 against `BUILD_INFO.txt`, and compare the SHA-256 with the file you downloaded.
-The workflow can also be run by hand from the Actions tab with any commit,
-branch or tag.
 
 `setup.ps1` / `setup.cmd` use that same release in their prebuilt mode. They
-default to `rndm-collab/larp-amd-9070` at `latest`; override with
-`LARP_RELEASE_REPO=owner/repo` / `LARP_RELEASE_TAG=<tag>` or
-`-ReleaseRepo owner/repo` / `-PrebuiltUrl <url>`. They fetch `larp.exe` and
-`SHA256SUMS.txt` from it, check the SHA-256 before keeping the exe, and run
-`gh attestation verify` when GitHub CLI is installed. The current `v1.0.0`
-asset has no `SHA256SUMS.txt`, so Mode 2 (build from source) is the working
-choice until the verified workflow publishes a new release.
+default to `rndm-collab/larp-amd-9070` at `latest`, version `1.2.0`; override
+with `LARP_RELEASE_REPO`, `LARP_RELEASE_TAG`, `LARP_BUILD_VERSION`, or
+`-ReleaseRepo` / `-BuildVersion` / `-PrebuiltUrl`. They fetch the versioned exe
+and its `SHA256SUMS.txt`, check the SHA-256 before keeping the exe, and run
+`gh attestation verify` when GitHub CLI is installed. Mode 2 builds from source
+and needs none of this.
 
 See **[CONTRIBUTING.md](CONTRIBUTING.md)** for PR rules, CI checks, and how to join our triage/reviewer team.
 
