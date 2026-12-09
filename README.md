@@ -92,10 +92,10 @@ bindings in the in-game F10 menu. All environment switches are listed in
 
 [`.github/workflows/verified-build.yml`](.github/workflows/verified-build.yml)
 is **manual only** — ordinary pushes and tags cost no runner minutes. Run it
-from the Actions tab with a version input (default `1.2.0`), or:
+from the Actions tab with a version input (default `1.0.1`), or:
 
 ```sh
-gh workflow run verified-build.yml -R rndm-collab/larp-amd-9070 --ref <tag> -f version=1.2.0
+gh workflow run verified-build.yml -R rndm-collab/larp-amd-9070 --ref <tag> -f version=1.0.1
 ```
 
 It checks out one commit, builds with the pinned toolchain and the committed
