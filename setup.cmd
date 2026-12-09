@@ -92,7 +92,7 @@ if "%SOURCEBUILD%"=="1" (
     )
   )
 ) else (
-  echo The prebuilt larp.exe will be downloaded from the GitHub release
+  echo The verified larp.exe will be downloaded from a workflow release
   if not exist "bin\shader-replace" (
     if exist "runtime\shader-replace" (
       xcopy /e /i /y /q "runtime\shader-replace" "bin\shader-replace" >nul
@@ -103,9 +103,23 @@ if "%SOURCEBUILD%"=="1" (
   )
 )
 
-echo Fetching D3D12, FSR, SDL3 and the prebuilt larp.exe from their official releases
+echo Fetching D3D12, FSR, SDL3 and the verified larp.exe from their official releases
 set "PREBUILT="
-if "%SOURCEBUILD%"=="0" set "PREBUILT=-PrebuiltUrl https://github.com/rndm-collab/larp-amd-9070/releases/download/v1.0.0/larp.exe"
+if "%SOURCEBUILD%"=="1" goto :runtime_fetch
+if not "%LARP_PREBUILT_URL%"=="" goto :prebuilt_url
+if "%LARP_RELEASE_REPO%"=="" goto :no_release
+set "REL_TAG=%LARP_RELEASE_TAG%"
+if "%REL_TAG%"=="" set "REL_TAG=latest"
+set "PREBUILT=-PrebuiltUrl https://github.com/%LARP_RELEASE_REPO%/releases/%REL_TAG%/download/larp.exe -ChecksumsUrl https://github.com/%LARP_RELEASE_REPO%/releases/%REL_TAG%/download/SHA256SUMS.txt -VerifyRepo %LARP_RELEASE_REPO%"
+goto :runtime_fetch
+:prebuilt_url
+set "PREBUILT=-PrebuiltUrl %LARP_PREBUILT_URL% -ChecksumsUrl %LARP_PREBUILT_URL:larp.exe=SHA256SUMS.txt%"
+if not "%LARP_VERIFY_REPO%"=="" set "PREBUILT=%PREBUILT% -VerifyRepo %LARP_VERIFY_REPO%"
+goto :runtime_fetch
+:no_release
+echo ERROR: no verified release configured. Set LARP_RELEASE_REPO=owner/repo (and optional LARP_RELEASE_TAG), or LARP_PREBUILT_URL. 1>&2
+exit /b 2
+:runtime_fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0get-runtime.ps1" -OutDir "%~dp0bin" %PREBUILT%
 if errorlevel 1 (
   echo ERROR: could not fetch the runtime files. Check your connection and try setup.cmd again. 1>&2

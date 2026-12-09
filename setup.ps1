@@ -1,11 +1,15 @@
 # setup.ps1 - prepare this build with a graphical picker for the game EXE.
-# Optional parameters make it scriptable: -GameExe, -Separate y/n, -CopyData y/n, -Mode 1/2.
+# Optional parameters make it scriptable: -GameExe, -Separate y/n, -CopyData y/n, -Mode 1/2,
+# and for Mode 1 the verified release: -ReleaseRepo owner/repo [-ReleaseTag tag] or -PrebuiltUrl url.
 param(
     [string]$GameExe = '',
     [string]$Separate = '',
     [string]$CopyData = '',
     [ValidateSet(0, 1, 2)]
-    [int]$Mode = 0
+    [int]$Mode = 0,
+    [string]$ReleaseRepo = '',
+    [string]$ReleaseTag = '',
+    [string]$PrebuiltUrl = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -119,10 +123,33 @@ try {
         }
     }
 
-    Write-Host 'Fetching D3D12, FSR, SDL3 and the prebuilt larp.exe from their official releases'
+    Write-Host 'Fetching D3D12, FSR, SDL3 and the verified larp.exe from their official releases'
     $rtArgs = @{ OutDir = $bin }
     if ($Mode -eq 1) {
-        $rtArgs['PrebuiltUrl'] = 'https://github.com/rndm-collab/larp-amd-9070/releases/download/v1.0.0/larp.exe'
+        if (-not $ReleaseRepo) { $ReleaseRepo = $env:LARP_RELEASE_REPO }
+        if (-not $ReleaseTag) { $ReleaseTag = $env:LARP_RELEASE_TAG }
+        if (-not $PrebuiltUrl) { $PrebuiltUrl = $env:LARP_PREBUILT_URL }
+        if (-not $ReleaseTag) { $ReleaseTag = 'latest' }
+
+        if ($PrebuiltUrl) {
+            $rtArgs['PrebuiltUrl'] = $PrebuiltUrl
+            if ($PrebuiltUrl -match '^https://github\.com/([^/]+)/([^/]+)/') {
+                $rtArgs['VerifyRepo'] = ('{0}/{1}' -f $Matches[1], $Matches[2])
+            }
+            $base = $PrebuiltUrl -replace '/download/[^/]+$', ''
+            if ($base -eq $PrebuiltUrl) {
+                throw 'PrebuiltUrl must be a GitHub release asset URL (.../releases/<tag>/download/larp.exe) so SHA256SUMS.txt can be checked, or use -ReleaseRepo.'
+            }
+            $rtArgs['ChecksumsUrl'] = "$base/download/SHA256SUMS.txt"
+            Write-Host "Verified release asset: $PrebuiltUrl"
+        } elseif ($ReleaseRepo) {
+            $rtArgs['PrebuiltUrl'] = "https://github.com/$ReleaseRepo/releases/$ReleaseTag/download/larp.exe"
+            $rtArgs['ChecksumsUrl'] = "https://github.com/$ReleaseRepo/releases/$ReleaseTag/download/SHA256SUMS.txt"
+            $rtArgs['VerifyRepo'] = $ReleaseRepo
+            Write-Host "Verified release: $ReleaseRepo ($ReleaseTag)"
+        } else {
+            throw 'Mode 1 needs a verified release: pass -ReleaseRepo owner/repo [-ReleaseTag tag] or -PrebuiltUrl <url>, or set LARP_RELEASE_REPO / LARP_PREBUILT_URL. Use -Mode 2 to build from source.'
+        }
     }
     & (Join-Path $root 'get-runtime.ps1') @rtArgs
 

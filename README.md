@@ -196,6 +196,13 @@ against `BUILD_INFO.txt`, and compare the SHA-256 with the file you downloaded.
 The workflow can also be run by hand from the Actions tab with any commit,
 branch or tag.
 
+`setup.ps1` / `setup.cmd` use that same release in their prebuilt mode: set
+`LARP_RELEASE_REPO=owner/repo` (optionally `LARP_RELEASE_TAG=<tag>`, default
+`latest`), or pass `-ReleaseRepo owner/repo` / `-PrebuiltUrl <url>`. They fetch
+`larp.exe` and `SHA256SUMS.txt` from it, check the SHA-256 before keeping the
+exe, and run `gh attestation verify` when GitHub CLI is installed. No verified
+release yet? Choose Mode 2 to build from source instead.
+
 See **[CONTRIBUTING.md](CONTRIBUTING.md)** for PR rules, CI checks, and how to join our triage/reviewer team.
 
 ---

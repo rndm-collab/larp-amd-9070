@@ -4,7 +4,9 @@
 param(
     [string]$OutDir = (Join-Path $PSScriptRoot 'bin'),
     [string]$PrebuiltUrl = '',
-    [string]$PrebuiltHash = '6c291170632cb20d6f97759454551c2ba28c76fe32800d63f910b62c381500e3'
+    [string]$PrebuiltHash = '',          # optional; when empty, verify from ChecksumsUrl
+    [string]$ChecksumsUrl = '',          # SHA256SUMS.txt from the same verified release
+    [string]$VerifyRepo = ''             # owner/repo for the signed-provenance check
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest's bar is very slow in a console.
@@ -115,15 +117,55 @@ if (Test-Path -LiteralPath $sdl) {
     Write-Host ('    SDL3.dll {0:N1} MB' -f ((Get-Item $sdl).Length / 1MB))
 }
 
-# --- Prebuilt larp.exe (this build's GitHub release) ------------------------
+# --- Prebuilt larp.exe from a verified workflow release ---------------------
 if ($PrebuiltUrl) {
     $exe = Join-Path $OutDir 'larp.exe'
-    if ((Test-Path -LiteralPath $exe) -and (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -eq $PrebuiltHash) {
-        Write-Host '  larp.exe: already there'
+    $expected = $PrebuiltHash
+
+    if (-not $expected) {
+        if (-not $ChecksumsUrl) { throw 'No PrebuiltHash and no ChecksumsUrl: the prebuilt exe cannot be verified' }
+        $sums = Join-Path $env:TEMP 'larp-verified-SHA256SUMS.txt'
+        Write-Host "  SHA256SUMS.txt from $ChecksumsUrl"
+        Get-File $ChecksumsUrl $sums
+        foreach ($line in [IO.File]::ReadLines($sums)) {
+            if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?\s*(?:dist/)?larp\.exe\s*$') {
+                $expected = $Matches[1].ToLowerInvariant()
+                break
+            }
+        }
+        Remove-Item $sums -Force -ErrorAction SilentlyContinue
+        if (-not $expected) { throw "SHA256SUMS.txt has no larp.exe entry: $ChecksumsUrl" }
+    }
+
+    if ((Test-Path -LiteralPath $exe) -and (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() -eq $expected) {
+        Write-Host '  larp.exe: already there, SHA-256 matches the release'
     } else {
         Write-Host "  larp.exe from $PrebuiltUrl :"
-        Get-File $PrebuiltUrl $exe $PrebuiltHash
-        Write-Host ('    larp.exe {0:N1} MB, SHA-256 verified' -f ((Get-Item $exe).Length / 1MB))
+        $download = Join-Path $env:TEMP 'larp-verified.exe'
+        Get-File $PrebuiltUrl $download ''
+        $actual = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne $expected) {
+            Remove-Item $download -Force -ErrorAction SilentlyContinue
+            throw "larp.exe SHA-256 mismatch: got $actual, release says $expected; removed again"
+        }
+        Move-Item -LiteralPath $download -Destination $exe -Force
+        Write-Host ('    larp.exe {0:N1} MB, SHA-256 matches the release' -f ((Get-Item $exe).Length / 1MB))
+    }
+
+    # The checksum file and the exe both come from the release; the attestation
+    # is what binds that exe to the source commit and the workflow that built it.
+    if ($VerifyRepo) {
+        $gh = Get-Command gh -ErrorAction SilentlyContinue
+        if ($gh) {
+            & gh attestation verify $exe -R $VerifyRepo
+            if ($LASTEXITCODE -ne 0) {
+                Remove-Item -LiteralPath $exe -Force -ErrorAction SilentlyContinue
+                throw "signed provenance check failed for $exe (repo $VerifyRepo); removed again"
+            }
+            Write-Host '    signed build provenance verified against the source commit'
+        } else {
+            Write-Host '    gh not installed: signed provenance not checked (SHA-256 matched)'
+        }
     }
 }
 
