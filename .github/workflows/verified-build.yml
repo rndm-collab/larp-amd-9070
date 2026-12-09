@@ -50,12 +50,33 @@ jobs:
 
       - name: Validate version and install the pinned Rust toolchain
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:BUILD_NAME.Substring('larp-amd-9070-'.Length)
-          if ($version -notmatch '^[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$') {
-            throw "Invalid version: $version"
+          if ($version -notmatch '^([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.]+)?$') {
+            throw "Invalid version: $version (use MAJOR.MINOR.PATCH)"
           }
+          $new = @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+
+          # Every published build must carry a newer version than the last one.
+          $latest = ''
+          try {
+            $latest = (& gh release view -R $env:GITHUB_REPOSITORY --json tagName --jq '.tagName' 2>$null).Trim()
+          } catch {
+            $latest = ''
+          }
+          if ($latest -match '^v?([0-9]+)\.([0-9]+)\.([0-9]+)') {
+            $old = @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+            $newer = $false
+            for ($i = 0; $i -lt 3; $i++) {
+              if ($new[$i] -gt $old[$i]) { $newer = $true; break }
+              if ($new[$i] -lt $old[$i]) { break }
+            }
+            if (-not $newer) { throw "Version $version is not newer than the latest release $latest; bump the version for this change" }
+          }
+
           # rust-toolchain.toml pins 1.98.1; install it explicitly so the build
           # cannot silently use whatever Rust the runner image happens to have.
           rustup toolchain install 1.98.1 --profile minimal --component rustfmt --component clippy --target x86_64-pc-windows-msvc

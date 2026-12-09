@@ -99,6 +99,20 @@ from the Actions tab with a version input (default `1.0.1`), or:
 gh workflow run verified-build.yml -R rndm-collab/larp-amd-9070 --ref <tag> -f version=1.0.1
 ```
 
+### Versioning
+
+Versions are `MAJOR.MINOR.PATCH` and **must change whenever the code changes**:
+
+| Kind of change | Bump | Example |
+|---|---|---|
+| Minor change — fix, tweak, docs or tooling | Last number | `1.0.1` → `1.0.2` |
+| Major change — new feature, port or visible behaviour change | Second number | `1.0.2` → `1.1.0` |
+| Absolute overhaul or complete change of direction | First number | `1.1.0` → `2.0.0` |
+
+The workflow rejects a version that is not newer than the latest published
+release. Publish the result under tag `v<version>` so the tag, `BUILD_INFO.txt`
+and the signed attestation all name the same build.
+
 It checks out one commit, builds with the pinned toolchain and the committed
 `Cargo.lock`, then signs a **SLSA build-provenance attestation** for `larp.exe`.
 The artifact name and `BUILD_INFO.txt` carry `larp-amd-9070-<version>`; the
