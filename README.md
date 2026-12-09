@@ -1,6 +1,7 @@
 # Modified Fork Based on CNF / larp 1.2
 
 [![CI](https://github.com/gamingwithhomie/larp/actions/workflows/ci.yml/badge.svg)](https://github.com/gamingwithhomie/larp/actions/workflows/ci.yml)
+[![Verified Build](https://github.com/gamingwithhomie/larp/actions/workflows/verified-build.yml/badge.svg)](https://github.com/gamingwithhomie/larp/actions/workflows/verified-build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/gamingwithhomie/larp?label=latest%20stable)](https://github.com/gamingwithhomie/larp/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
@@ -167,14 +168,33 @@ Attach the generated `Larp\logs\larp-logs-*.zip` along with your GPU, driver ver
 
 ## Building from Source
 
-Requirements: Windows 10/11 x64, Rust (`stable`), Visual Studio 2022 C++ Build Tools, and Windows 10/11 SDK (`dxc.exe`).
+Requirements: Windows 10/11 x64, Rust **1.98.1** (pinned in `rust-toolchain.toml`; rustup installs it automatically), Visual Studio 2022 C++ Build Tools, and Windows 10/11 SDK (`dxc.exe`).
 
 ```powershell
-$env:RUSTUP_TOOLCHAIN = 'stable'
 cargo test --workspace
-cargo build --release -p larp
+cargo build --release -p larp --locked
 # Then copy target\release\larp.exe into your Larp\bin\ folder!
 ```
+
+### Verified builds — prove which source produced an exe
+
+Every push to `main`, every `v*` tag, and every published release runs
+[`.github/workflows/verified-build.yml`](.github/workflows/verified-build.yml).
+It checks out one commit, builds with the pinned toolchain and the committed
+`Cargo.lock`, and signs a **SLSA build-provenance attestation** for `larp.exe`.
+The artifact and release bundle also contain the compiled replacement shaders,
+`BUILD_INFO.txt` (source commit, toolchain versions, hashes) and `SHA256SUMS.txt`.
+
+Verify a downloaded exe really came from this repository's source:
+
+```sh
+gh attestation verify larp.exe -R gamingwithhomie/larp
+```
+
+The output names the source commit and the workflow that built it. Check those
+against `BUILD_INFO.txt`, and compare the SHA-256 with the file you downloaded.
+The workflow can also be run by hand from the Actions tab with any commit,
+branch or tag.
 
 See **[CONTRIBUTING.md](CONTRIBUTING.md)** for PR rules, CI checks, and how to join our triage/reviewer team.
 

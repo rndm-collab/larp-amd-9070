@@ -1,0 +1,165 @@
+name: Verified Build
+
+# Builds larp.exe from the exact commit in this repository, with the pinned
+# toolchain and the committed Cargo.lock, then signs a SLSA build-provenance
+# attestation for the exe. Download the exe and check where it came from with:
+#   gh attestation verify larp.exe -R gamingwithhomie/larp
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, branch or tag to build (blank = the selected branch)'
+        required: false
+        type: string
+
+concurrency:
+  group: verified-build-${{ github.event.inputs.ref || github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and attest larp.exe
+    runs-on: windows-latest
+    permissions:
+      contents: write      # attach the verified bundle to a release
+      id-token: write      # Sigstore signing certificate for the attestation
+      attestations: write  # store the signed attestation on the repository
+    env:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: 1
+    steps:
+      - name: Check out the exact revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        shell: pwsh
+        run: |
+          # rust-toolchain.toml pins 1.98.1; install it explicitly so the build
+          # cannot silently use whatever Rust the runner image happens to have.
+          rustup toolchain install 1.98.1 --profile minimal --component rustfmt --component clippy --target x86_64-pc-windows-msvc
+          rustc --version --verbose
+          cargo --version
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: verified-build-v1
+
+      - name: Build from the checked-out source with the committed lockfile
+        run: cargo build --release -p larp --locked
+
+      - name: Assemble the verified bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dist = Join-Path $env:GITHUB_WORKSPACE 'dist'
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'target\release\larp.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw "cargo did not produce $exe" }
+          Copy-Item -LiteralPath $exe -Destination (Join-Path $dist 'larp.exe')
+
+          # build.rs compiles these from shaders/replace/ in this same checkout.
+          $shaders = Join-Path $env:GITHUB_WORKSPACE 'target\shader-replace'
+          if (Test-Path -LiteralPath $shaders) {
+            Copy-Item -LiteralPath $shaders -Destination (Join-Path $dist 'shader-replace') -Recurse
+            Compress-Archive -Path (Join-Path $shaders '*') -DestinationPath (Join-Path $dist 'shader-replace.zip') -Force
+          }
+
+          $commit = (git rev-parse HEAD).Trim()
+          $lock = (Get-FileHash -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()
+          $exeHash = (Get-FileHash -LiteralPath (Join-Path $dist 'larp.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $info = @(
+            'Verified build of larp.exe from this repository''s source'
+            ''
+            ("repository       : {0}" -f $env:GITHUB_REPOSITORY)
+            ("commit           : {0}" -f $commit)
+            ("ref              : {0}" -f $env:GITHUB_REF)
+            ("workflow run     : {0}/{1}/actions/runs/{2}" -f $env:GITHUB_SERVER_URL, $env:GITHUB_REPOSITORY, $env:GITHUB_RUN_ID)
+            ("runner image     : {0} {1}" -f $env:ImageOS, $env:ImageVersion)
+            ("rustc            : {0}" -f (rustc --version))
+            ("cargo            : {0}" -f (cargo --version))
+            'build command    : cargo build --release -p larp --locked'
+            ("Cargo.lock sha256: {0}" -f $lock)
+            ("larp.exe sha256  : {0}" -f $exeHash)
+            ''
+            'This exe was built from the commit above, with the toolchain pinned'
+            'in rust-toolchain.toml and the dependencies pinned in Cargo.lock.'
+            'Its build provenance is signed; verify it with the GitHub CLI:'
+            ''
+            ("  gh attestation verify larp.exe -R {0}" -f $env:GITHUB_REPOSITORY)
+            ''
+            'Compare the source commit in the verification output with the commit'
+            'above, and the sha256 with the downloaded file:'
+            ''
+            '  powershell -Command "(Get-FileHash larp.exe -Algorithm SHA256).Hash.ToLowerInvariant()"'
+            ''
+            'SHA256SUMS.txt lists every file in this bundle.'
+          )
+          [IO.File]::WriteAllLines((Join-Path $dist 'BUILD_INFO.txt'), $info, (New-Object Text.UTF8Encoding $false))
+
+          $rows = Get-ChildItem -LiteralPath $dist -Recurse -File | Sort-Object FullName | ForEach-Object {
+            $relative = $_.FullName.Substring($dist.Length + 1).Replace('\', '/')
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            ('{0}  {1}' -f $hash, $relative)
+          }
+          [IO.File]::WriteAllLines((Join-Path $dist 'SHA256SUMS.txt'), $rows, (New-Object Text.UTF8Encoding $false))
+
+      - name: Sign the build provenance of larp.exe
+        uses: actions/attest@v4
+        id: attest
+        with:
+          subject-path: dist/larp.exe
+
+      - name: Upload the verified bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: larp-verified-${{ github.sha }}-${{ github.run_id }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Attach the verified bundle to this release
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: |
+            dist/larp.exe
+            dist/BUILD_INFO.txt
+            dist/SHA256SUMS.txt
+            dist/shader-replace.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+
+      - name: Write the verification details to the run summary
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -LiteralPath 'dist\larp.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
+          $run = '{0}/{1}/actions/runs/{2}' -f $env:GITHUB_SERVER_URL, $env:GITHUB_REPOSITORY, $env:GITHUB_RUN_ID
+          @(
+            '## Verified build'
+            ''
+            ('- Commit: ' + $env:GITHUB_SHA)
+            ('- Run: ' + $run)
+            ('- larp.exe SHA-256: ' + $hash)
+            ('- Attestation: ' + '${{ steps.attest.outputs.attestation-url }}')
+            ''
+            '```sh'
+            ('gh attestation verify larp.exe -R ' + $env:GITHUB_REPOSITORY)
+            '```'
+            ''
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
