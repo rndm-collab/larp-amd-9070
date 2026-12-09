@@ -1,3 +1,6 @@
 /target
+/bin
+/PLAY.ps1
+/Play.lnk
+/runtime
 **/*.rs.bk
-

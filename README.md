@@ -1,4 +1,4 @@
-# larp — AMD 1.2.0 Enhanced Build
+# Modified Fork Based on CNF / larp 1.2
 
 [![CI](https://github.com/gamingwithhomie/larp/actions/workflows/ci.yml/badge.svg)](https://github.com/gamingwithhomie/larp/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/gamingwithhomie/larp?label=latest%20stable)](https://github.com/gamingwithhomie/larp/releases/latest)
@@ -8,10 +8,12 @@ A modified version of [VIctory](https://github.com/Marvisak/VIctory), a
 compatibility layer that runs an Xbox Series title natively on Windows from
 files the user supplies.
 
-This working copy is a **local build based on larp 1.2.0**, with upstream fixes and
+This working copy is a **modified fork based on CNF / larp 1.2**, with upstream fixes and
 enhancements layered on top and **tuned/tested for AMD Radeon** (RX 9070 XT, Ryzen 7
-9800X3D, Windows 11, series-x profile, FSR, direct mouse camera). It is not an official
-larp release; see **[This Build](#this-build--amd--larp-120)** below.
+9800X3D, Windows 11, series-x profile, FSR, direct mouse camera). The upstream `larp`
+project is itself **based on CNF's work** — the original `larp` release (`1c2a608`,
+`GPL-3.0-or-later`) — and this fork continues that lineage. It is not an official
+larp release; see **[This Build](#this-build--cnf--larp-12-modified-fork)** below.
 
 **This repository contains no game files, code or assets.** You need your own
 copy of the game. It is not affiliated with or endorsed by the game's
@@ -25,10 +27,10 @@ developer or publisher.
 
 ---
 
-## This Build — AMD / larp 1.2.0
+## This Build — CNF / larp 1.2 Modified Fork
 
 This repository is a self-contained working build, not a release channel. It starts from
-**larp 1.2.0** (`port/v121-perf` plus the 1.2.1 upstream fixes) and adds:
+**CNF / larp 1.2** (`port/v121-perf` plus the 1.2.1 upstream fixes) and adds:
 
 - **AMD-specific stability and performance:** WaveSize(32) translation fallback,
   `amdxc64` compiler-crash guarding and known-bad pipeline handling,
@@ -181,7 +183,7 @@ See **[CONTRIBUTING.md](CONTRIBUTING.md)** for PR rules, CI checks, and how to j
 ## Credits, Contributors & License
 
 ### Upstream Foundations
-- **CNF (`larp` commit `1c2a608`, `GPL-3.0-or-later`)** — original `larp` base preserved untouched on the [`stock-original`](https://github.com/gamingwithhomie/larp/tree/stock-original) branch.
+- **CNF (`larp` commit `1c2a608`, `GPL-3.0-or-later`)** — the original work **`larp` is based on**. Preserved untouched as the stock source on the [`stock-original`](https://github.com/gamingwithhomie/larp/tree/stock-original) branch.
 - **[VIctory](https://github.com/Marvisak/VIctory)** by Marvisak and contributors (`GPL-3.0-or-later`).
 - **[Darner](https://github.com/tyr0nsur/Darner)** and contributors (`GPL-3.0-or-later`) for DualSense HID, button prompts, `nv-profile`, HDR10, exposure, AMD `amdxc64` fixes, phone audio, direct mouse camera, and Z-ROX controller hold.
 - **[XCL](https://github.com/ivall/xcl)** by ivall and contributors (`GPL-2.0-only`) as behavioral reference.
@@ -203,7 +205,7 @@ Huge thanks to everyone whose PRs, debugging, DRED/RGD captures, and hardware te
   **RedHex** (`9ef8e0d3`) and originally **eikkapine / jaxe** (`09023980`).
 - **Gamepad-only cursor handling (#1538)** — `vanya890` (`b7e2063`, `1a66310`).
 - **SDL3 non-Xbox controller support documentation (#1081)** — `sulcov`.
-- **Every commit author in this repository's history** (the 1.2.0 base plus this
+- **Every commit author in this repository's history** (the CNF / larp 1.2 base plus this
   build), deduplicated by name:
 
   ABDULKADİR ATEŞ (Kadir Ates), Arno, az1111mb, biega-dev, Bov3rs, BrandonCasa, Bud-Open,
